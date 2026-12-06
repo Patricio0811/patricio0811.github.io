@@ -1,0 +1,92 @@
+:root {
+  color-scheme: dark;
+  --fondo: #0f1519;
+  --linea: #2b373e;
+  --texto: #e4eaec;
+  --suave: #9badb5;
+  --acento: #ffb454;
+  --sans: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+}
+*, ::before { box-sizing: border-box; }
+* { margin: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+body { background: var(--fondo); color: var(--texto); font: 1.0625rem/1.6 var(--sans); overflow-wrap: break-word; }
+ul, ol { list-style: none; padding: 0; }
+a { color: var(--acento); text-underline-offset: .25em; text-decoration-thickness: 1px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+main:focus { outline: none; }
+.saltar { position: fixed; top: -5rem; left: 1rem; z-index: 2; padding: .5rem 1rem; background: var(--acento); color: var(--fondo); }
+.saltar:focus { top: 1rem; }
+.solo-papel { display: none; }
+
+.barra, main { max-width: 64rem; margin-inline: auto; padding-inline: 1.5rem; }
+.barra { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 4rem; background: var(--fondo); font-size: .9375rem; }
+.barra nav { display: flex; gap: 1.75rem; }
+.barra a { color: var(--suave); text-decoration: none; padding-block: .5rem; }
+.barra a:hover { color: var(--texto); }
+#idioma { margin-left: auto; min-height: 2.75rem; padding: 0 1rem; background: none; border: 1px solid var(--linea); border-radius: 6px; }
+#idioma:hover, .boton:hover { border-color: var(--acento); }
+
+.portada { padding-block: clamp(3.5rem, 10vw, 7rem) clamp(4rem, 9vw, 6rem); }
+h1 { font-size: clamp(2.75rem, 9vw, 5.5rem); line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.profesion { margin-top: 1rem; font: 400 clamp(1.125rem, 3vw, 1.5rem)/1.4 var(--mono); color: var(--acento); }
+.resumen { max-width: 38rem; margin-top: 2rem; font-size: 1.25rem; }
+.ubicacion { margin-top: .75rem; color: var(--suave); }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; margin-top: 2.25rem; }
+.boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; background: none; border: 1px solid var(--linea); border-radius: 6px; color: var(--texto); font-weight: 500; text-decoration: none; }
+.boton.principal { background: var(--acento); border-color: var(--acento); color: var(--fondo); }
+.boton.principal:hover { background: #ffc67d; }
+
+main > section + section { padding-block: 3rem 4rem; border-top: 1px solid var(--linea); }
+h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 2rem; }
+h3 { font-size: 1.1875rem; line-height: 1.35; }
+
+/* Trayectoria: fechas, riel y contenido */
+.hito { display: grid; grid-template-columns: 11rem 1fr; }
+.hito > div { position: relative; padding: 0 0 2.5rem 2rem; border-left: 1px solid var(--linea); }
+.hito:last-child > div { padding-bottom: 0; }
+.hito > div::before { content: ""; position: absolute; left: -6px; top: .45rem; width: 11px; height: 11px; border-radius: 50%; background: var(--fondo); border: 2px solid var(--suave); }
+#experiencia .hito:first-child > div::before { background: var(--acento); border-color: var(--acento); }
+.fechas { font: .875rem/1.8 var(--mono); color: var(--suave); padding-right: 1rem; }
+.lugar { color: var(--suave); }
+.logros { max-width: 40rem; margin-top: .75rem; padding-left: 1.1rem; list-style: disc; }
+.logros li::marker { color: var(--suave); }
+.logros li + li { margin-top: .35rem; }
+
+.proyectos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2rem 3rem; }
+.proyectos p { margin-top: .35rem; color: var(--suave); }
+.habilidades > div { display: grid; grid-template-columns: 11rem 1fr; gap: .25rem 2rem; padding-block: .6rem; }
+dt { color: var(--suave); }
+dd { margin: 0; }
+
+@media (max-width: 40rem) {
+  .barra nav { display: none; }
+  .hito { grid-template-columns: 1fr; }
+  .hito .fechas { padding-left: 1.5rem; border-left: 1px solid var(--linea); }
+  .hito > div { padding-left: 1.5rem; }
+  .habilidades > div { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* CV en papel / PDF: claro y compacto */
+@media print {
+  @page { margin: 16mm; }
+  :root { color-scheme: light; --fondo: #fff; --linea: #ccc; --texto: #111; --suave: #555; --acento: #8a4b00; }
+  body { font-size: 10.5pt; line-height: 1.45; }
+  .barra, .acciones, .saltar { display: none; }
+  .solo-papel { display: block; }
+  main { max-width: none; padding: 0; }
+  .portada { padding: 0 0 6mm; }
+  h1 { font-size: 26pt; }
+  .profesion { font-size: 12pt; margin-top: 1mm; }
+  .resumen { font-size: 11pt; margin-top: 3mm; max-width: none; }
+  main > section + section { padding-block: 5mm; }
+  h2 { font-size: 14pt; margin-bottom: 3mm; break-after: avoid; }
+  h3 { font-size: 11pt; }
+  .hito, .proyectos li { break-inside: avoid; }
+  .hito { grid-template-columns: 38mm 1fr; }
+  .hito .fechas { border: 0; padding-left: 0; }
+  .hito > div { padding-bottom: 5mm; }
+}
