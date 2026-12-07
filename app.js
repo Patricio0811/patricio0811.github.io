@@ -1,8 +1,12 @@
 const UI = {
   es: { experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
-        pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en" },
+        pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en",
+        escena: { hora: "Mueve la hora", ahora: "Volver a ahora", fuente: "Datos: Open-Meteo",
+                  tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
   en: { experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
-        pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es" },
+        pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es",
+        escena: { hora: "Change the time", ahora: "Back to now", fuente: "Data: Open-Meteo",
+                  tiempo: (h, t, v) => `It's ${h} here` + (t === null ? "" : `, ${t} °C with ${v} km/h wind`) } },
 };
 
 // Idioma: ?lang=en en la URL, después el del navegador
@@ -60,14 +64,17 @@ function pintar() {
       el("p", { className: "profesion" }, t(CV.profesion)),
       el("p", { className: "resumen" }, t(CV.resumen)),
       el("p", { className: "ubicacion" }, t(CV.ubicacion)),
+      Escena.tiempo,
       el("p", { className: "solo-papel" }, [CV.email, CV.linkedin, CV.github].filter(Boolean).join("  ·  ")),
       el("div", { className: "acciones" },
         CV.email && enlace(`mailto:${CV.email}`, ui.email, "boton principal"),
         el("button", { type: "button", className: "boton", onclick: () => window.print() }, ui.pdf),
         enlace(CV.linkedin, "LinkedIn"),
-        enlace(CV.github, "GitHub"))),
+        enlace(CV.github, "GitHub")),
+      Escena.control),
     ...SECCIONES.map(([id, tag, className, pieza]) =>
       el("section", { id }, el("h2", {}, ui[id]), el(tag, { className }, ...CV[id].map(pieza)))));
+  Escena.traducir(ui.escena);
 }
 
 document.getElementById("idioma").addEventListener("click", () => {
@@ -79,5 +86,6 @@ document.getElementById("idioma").addEventListener("click", () => {
 });
 
 pintar();
+Escena.iniciar();
 // Las secciones se crean aquí, así que un enlace como /#proyectos se resuelve a mano
 if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
