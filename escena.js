@@ -11,7 +11,7 @@ const Escena = (() => {
   const lienzo = document.getElementById("cielo");
   const c = lienzo.getContext("2d");
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
-  let PX = 3; // tamaño de cada píxel del dibujo: 2 en pantallas angostas
+  let PX = 3, estrecha = false; // PX: tamaño de cada píxel del dibujo, cerca de 2 en pantallas angostas
   let W = 0, H = 0, bajo = 160; // bajo: filas desde el horizonte hasta el final
   let visible = true, cuadro = 0, textos = null;
 
@@ -87,7 +87,7 @@ const Escena = (() => {
   const MUROS = ["#efe6d2", "#e3cf9a", "#cfdcdc", "#f3f0e8", "#e0b98f", "#b9d0bd", "#d9b04f"].map(hex);
   const SOMBRA = "rgba(50,42,30,.35)";
   const horizonte = () => H - bajo;
-  const angosta = () => PX === 2;
+  const angosta = () => estrecha;
   // Texto que queda sobre el cielo: en el teléfono, solo el nombre y la profesión
   const titular = () => document.querySelector(angosta() ? ".texto > :first-child" : ".texto").getBoundingClientRect();
   const piso = () => H - (angosta() ? 40 : 17); // abajo quedan los textos
@@ -958,12 +958,15 @@ const Escena = (() => {
   function medir() {
     const p = document.querySelector(".portada");
     if (!p) return;
-    const ancho = document.documentElement.clientWidth, px = ancho < 900 ? 2 : 3, antes = PX, fila = (y) => (y + scrollY) / px;
+    const ancho = document.documentElement.clientWidth, dpr = devicePixelRatio || 1, antes = PX;
+    estrecha = ancho < 900;
+    // En el teléfono cada píxel del dibujo ocupa un número entero de píxeles de la pantalla, para que se vea nítido
+    const px = estrecha ? Math.max(1, Math.round(2 * dpr)) / dpr : 3, fila = (y) => (y + scrollY) / px;
     PX = px;
     const w = Math.ceil(ancho / px);
     // En el teléfono la escena termina donde empiezan los controles, no al final de la portada
-    const h = Math.ceil(px === 2 ? fila(control.getBoundingClientRect().top) + 40 : fila(p.getBoundingClientRect().bottom));
-    const b = Math.round(Math.max(120, Math.min(190, h - fila(titular().bottom) - 54))); // el sol pasa por debajo del texto
+    const h = Math.ceil(estrecha ? fila(control.getBoundingClientRect().top) + 40 : fila(p.getBoundingClientRect().bottom));
+    const b = Math.round(Math.max(120, Math.min(estrecha ? 250 : 190, h - fila(titular().bottom) - 54))); // el sol pasa por debajo del texto
     if (w === W && h === H && b === bajo && px === antes) return;
     bajo = b; clave = "";
     W = lienzo.width = w;
