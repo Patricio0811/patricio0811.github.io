@@ -41,7 +41,7 @@ const Escena = (() => {
   function posicion(altura) {
     const luna = altura < -2;
     const sube = luna ? Math.min(22, (-altura - 2) * 3 - 3) : altura < 0 ? 3 + altura * 3 : 3 + altura * 0.45;
-    return { luna, x: Math.round(xDe(minuto())), y: Math.round(horizonte() - sube) };
+    return { luna, sube, x: Math.round(xDe(minuto())), y: Math.round(horizonte() - sube) };
   }
 
   // ── Utilidades de pixel art ──
@@ -230,7 +230,7 @@ const Escena = (() => {
     }
     g.globalAlpha = 1;
 
-    const { luna, x: sx, y: sy } = posicion(s.altura);
+    const { luna, sube, x: sx, y: sy } = posicion(s.altura);
     for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
       const d = Math.hypot(dx, dy);
       if (sy + dy >= hz) continue;
@@ -246,10 +246,16 @@ const Escena = (() => {
     }
     const mar = mezcla(mezcla(medio, hor, 0.3), [22, 80, 112].map((v, i) => v * luz[i] / 255), 0.5);
     for (let y = hz; y < costa(); y++) caja(g, rgb(mezcla(mezcla(mar, hor, 0.3), mar, (y - hz) / 10)), 0, y, W, 1);
-    if (s.altura < 30) for (let y = hz; y < costa(); y++) {
-      const a = 2 + (y - hz) * 0.4, brillo = luna ? mezcla(mar, [200, 212, 240], 0.45) : mezcla(mar, [255, 224, 160], 0.7);
-      for (let i = 0; i < 4; i++) caja(g, rgb(brillo), sx + (azar(y * 9 + i) - 0.5) * a * 2, y, 2, 1);
+    // El reflejo crece desde el horizonte a medida que el sol baja, y se apaga cuando se esconde
+    const tope = (v) => Math.max(0, Math.min(1, v));
+    const bajo = luna ? 0.65 : tope((45 - s.altura) / 42);
+    const fuerza = bajo * bajo * (3 - 2 * bajo) * tope((sube + 3) / (luna ? 14 : 5));
+    for (let y = hz; y < costa(); y++) {
+      const fila = y - hz, a = 2 + fila * 0.4;
+      g.globalAlpha = 0.75 * fuerza * tope((fuerza * 22 - fila) / 6);
+      for (let i = 0; i < 4; i++) caja(g, luna ? "#c8d4f0" : "#ffe0a0", sx + (azar(y * 9 + i) - 0.5) * a * 2, y, 2, 1);
     }
+    g.globalAlpha = 1;
 
     // La luz del momento tiñe la ciudad
     tenida = lienzoNuevo();
@@ -438,8 +444,6 @@ const Escena = (() => {
     astro.setAttribute("aria-label", textos.hora);
     astro.setAttribute("aria-valuenow", m);
     astro.setAttribute("aria-valuetext", reloj(m));
-    astro.dataset.hora = reloj(m);
-    astro.classList.toggle("movido", estado.minuto !== null);
     ubicar();
     refrescar();
   }

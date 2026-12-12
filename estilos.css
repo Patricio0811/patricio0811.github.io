@@ -40,8 +40,6 @@ h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3
 .control-hora { position: absolute; inset: auto 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .875rem; font-size: .875rem; color: var(--suave); }
 .astro { position: absolute; width: 3.5rem; height: 3.5rem; margin: -1.75rem 0 0 -1.75rem; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .astro.agarrado { cursor: grabbing; }
-.astro::after { content: attr(data-hora); position: absolute; top: 100%; left: 50%; translate: -50% 0; padding: 0 .5rem; border-radius: 4px; background: var(--fondo); color: var(--texto); font: .875rem/1.6 var(--mono); opacity: 0; pointer-events: none; }
-.astro:is(:hover, :focus-visible, .movido)::after { opacity: 1; }
 .control-hora button { min-height: 2rem; padding: 0; background: none; border: 0; color: var(--acento); text-decoration: underline; text-underline-offset: .25em; }
 .control-hora .fuente { margin-left: auto; color: var(--suave); }
 [hidden] { display: none !important; }
