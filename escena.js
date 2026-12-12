@@ -1,5 +1,6 @@
-// Portada en pixel art: Porvenir y su bahía desde el Mirador Hain, el "Pozo del Amor", mirando al norte.
-// El cielo depende de la posición real del sol; el pasto, el humo y el agua, del viento actual.
+// Portada en pixel art: Porvenir y su bahía desde lo alto del Mirador Hain, el "Pozo del Amor", mirando al norte.
+// Las calles, la orilla y los lugares salen del plano real (mapa.js), visto en perspectiva desde arriba.
+// El cielo depende de la posición real del sol; el pasto, el humo, las nubes y el agua, del viento actual.
 const Escena = (() => {
   const LAT = -53.3, LON = -70.37;
   const UTC = -3; // Magallanes usa UTC-3 todo el año
@@ -10,8 +11,9 @@ const Escena = (() => {
   const lienzo = document.getElementById("cielo");
   const c = lienzo.getContext("2d");
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
-  const PX = 3; // tamaño de cada píxel del dibujo
-  let W = 0, H = 0, visible = true, cuadro = 0, textos = null;
+  let PX = 3; // tamaño de cada píxel del dibujo: 2 en pantallas angostas
+  let W = 0, H = 0, bajo = 160; // bajo: filas desde el horizonte hasta el final
+  let visible = true, cuadro = 0, textos = null;
 
   // ── Hora y sol ──
   const minutoActual = () => Math.floor((((Date.now() + UTC * 60 * MIN) % DIA) + DIA) % DIA / MIN);
@@ -32,17 +34,18 @@ const Escena = (() => {
 
   // El sol cruza la portada de derecha a izquierda, de este a oeste: 00:00 en un borde, 24:00 en el otro.
   // La altura es la real; de noche lo reemplaza la luna, que es solo decorativa.
-  const ORILLA = 12, ULTIMO = 1439;
+  const ORILLA = 14, ULTIMO = 1439;
   const xDe = (m) => W - ORILLA - (W - ORILLA * 2) * m / ULTIMO;
   const minutoEn = (x) => Math.round((W - ORILLA - x) / (W - ORILLA * 2) * ULTIMO);
   function posicion(altura) {
     const luna = altura < -2;
-    const sube = luna ? Math.min(22, (-altura - 2) * 3 - 3) : altura < 0 ? 3 + altura * 3 : 3 + altura * 0.45;
+    const sube = luna ? Math.min(34, (-altura - 2) * 5 - 7) : altura < 0 ? 4 + altura * 5.5 : 4 + altura * 0.5;
     return { luna, sube, x: Math.round(xDe(minuto())), y: Math.round(horizonte() - sube) };
   }
 
   // ── Utilidades de pixel art ──
   // Todo se dibuja en un lienzo pequeño que el navegador amplía PX veces.
+  const tope = (v) => Math.max(0, Math.min(1, v));
   const mezcla = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const rgb = (v) => `rgb(${v.map(Math.round).join(",")})`;
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -51,10 +54,12 @@ const Escena = (() => {
   const viento = () => estado.clima?.viento ?? 25;
   const nubosidad = () => (estado.clima?.nubes ?? 30) / 100;
   const caja = (g, color, x, y, w, h) => { g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const en = (g, x, y) => (color, dx, dy, w, h) => caja(g, color, x + dx, y + dy, w, h); // dibuja relativo a un punto
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const lienzoNuevo = () => Object.assign(document.createElement("canvas"), { width: W, height: H }).getContext("2d");
+  const trama = (x, y) => BAYER[(((y % 4) + 4) % 4) * 4 + (((x % 4) + 4) % 4)] / 16;
+  const lienzoNuevo = (w = W, h = H) => Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d");
 
-  // ── Colores según la altura del sol: arriba, medio, horizonte, luz sobre la ciudad ──
+  // ── Colores según la altura del sol: arriba, medio, horizonte, luz sobre el pueblo ──
   // Arriba y medio son siempre oscuros para que el texto se lea.
   const PALETA = [
     [-16, [9, 13, 28], [14, 21, 42], [26, 38, 66], [70, 82, 132]],
@@ -70,368 +75,777 @@ const Escena = (() => {
     if (i < 0) i = PALETA.length - 1;
     const b = PALETA[i], a = PALETA[Math.max(0, i - 1)];
     const t = a === b ? 0 : Math.min(1, (altura - a[0]) / (b[0] - a[0]));
-    const res = [1, 2, 3, 4].map((k) => mezcla(a[k], b[k], t));
     const gris = nubosidad() * 0.5;
-    return res.map((col, k) => {
-      const m = (col[0] + col[1] + col[2]) / 3;
-      return mezcla(col, [m * 0.94, m, m * 1.06], k === 3 ? gris * 0.3 : gris);
+    return [1, 2, 3, 4].map((k) => {
+      const col = mezcla(a[k], b[k], t), m = (col[0] + col[1] + col[2]) / 3;
+      return mezcla(col, [m * 0.94, m, m * 1.06], k === 4 ? gris * 0.3 : gris);
     });
   }
 
   // ── Pueblo y mirador: se genera una vez por tamaño, con sus colores de pleno día ──
   const TECHOS = ["#dfe5e6", "#c3cdd1", "#aab7bd", "#e8ebe6", "#d3dadb", "#b9c4c6", "#4d9ccb", "#3f7fb5", "#c25a52", "#a8433f", "#d98c86", "#5f8f74"].map(hex);
   const MUROS = ["#efe6d2", "#e3cf9a", "#cfdcdc", "#f3f0e8", "#e0b98f", "#b9d0bd", "#d9b04f"].map(hex);
-  const horizonte = () => H - 106;
-  const angosta = () => W < 260;
-  const piso = () => H - (angosta() ? 27 : 17); // abajo quedan los textos
-  const loma = () => H - 54; // borde del cerro del mirador
-  // Orilla del pueblo: casi recta, y a la derecha la playa baja hacia el mirador
-  const orilla = (x) => { const u = Math.max(0, (x / W - 0.7) / 0.3); return Math.round(horizonte() + 25 + u * u * 14 + Math.sin(x / 23) * 0.8); };
-  const cresta = (x) => Math.round(horizonte() - 3 - 2.2 * Math.sin(x / 47 + 0.6) - Math.sin(x / 17) - 2 * x / W);
+  const SOMBRA = "rgba(50,42,30,.35)";
+  const horizonte = () => H - bajo;
+  const angosta = () => PX === 2;
+  const piso = () => H - (angosta() ? 40 : 17); // abajo quedan los textos
+  const loma = () => piso() - Math.max(24, Math.round(bajo * 0.2)); // borde del cerro del mirador
+  const cresta = (x) => Math.round(horizonte() - 4 - 2.6 * Math.sin(x / 61 + 0.6) - 1.3 * Math.sin(x / 23) - 3 * x / W);
 
-  // Lugares reales. u: posición a lo ancho según su dirección desde el mirador; movil: la misma en pantallas
-  // angostas, algo separada; dy: base bajo el horizonte; alto: altura del dibujo, para poner la marca encima
-  const LUGARES = {
-    muelle: { u: 0.12, movil: 0.1, dy: 27, alto: 13 },
-    plaza: { u: 0.22, movil: 0.18, dy: 22, alto: 8, ancho: 22 },
-    nueva: { u: 0.5, movil: 0.445, dx: -12, dy: 15, alto: 17, ancho: 24 },
-    sales: { u: 0.5, movil: 0.445, dx: 8, dy: 19, alto: 23, ancho: 15 },
-    croata: { u: 0.635, movil: 0.655, dy: 22, alto: 13, ancho: 22 },
-    planta: { u: 0.78, movil: 0.84, dy: 21, alto: 10, ancho: 30 },
+  // ── Del plano a la pantalla ──
+  // El pueblo se ve en perspectiva desde arriba; la bahía, más cerca, se comprime para que quepa hasta la loma.
+  const BORDE = 1180; // norte de la costanera, en metros: de ahí hacia el mirador empieza la bahía
+  const filas = () => loma() - horizonte();
+  const filaBorde = () => Math.round(filas() * 0.66);
+  const escalaEn = (y) => Math.max(W * 0.946, 400) / (y + 800); // píxeles por metro
+  const filaEn = (y) => {
+    const b = filaBorde();
+    if (y >= BORDE) return horizonte() + b - (b - 4) * (1 / (BORDE + 800) - 1 / (y + 800)) / 0.0001876;
+    return horizonte() + b + (filas() + 3 - b) * (1 - (1 - Math.min(1, (BORDE - y) / 1030)) ** 1.8);
   };
-  const xEscultura = () => Math.round(W * (angosta() ? 0.34 : 0.2));
-  const xLugar = (l) => Math.round(W * (angosta() ? l.movil : l.u) + (l.dx ?? 0));
+  const proyectar = (x, y) => [W * 0.45 + (x - 250) * escalaEn(y), filaEn(y)];
 
-  let ciudad, luces, humos;
+  // Lugares: x, y en metros; dx: ajuste en píxeles para que no se tapen; alto y ancho del dibujo
+  const LUGARES = {
+    muelle: { x: -318, y: 1236, alto: 12 },
+    plaza: { x: -208, y: 1520, alto: 15, ancho: 36 },
+    armas: { x: 521, y: 1601, alto: 9 },
+    nueva: { x: 500, y: 1500, dx: -38, alto: 35, ancho: 42 },
+    sales: { x: 500, y: 1478, dx: 27, alto: 41, ancho: 25 },
+    letras: { x: 290, y: 1128, alto: 14, ancho: 60 },
+    cisne: { x: 448, y: 1138, alto: 10, ancho: 14 },
+    croata: { x: 551, y: 1225, alto: 22, ancho: 38 },
+    planta: { x: 800, y: 880, alto: 14, ancho: 50 },
+  };
+  const xLugar = (l) => Math.round(Math.max(20, Math.min(W - 27, proyectar(l.x, l.y)[0] + (l.dx ?? 0))));
+  const seVe = (l) => proyectar(l.x, l.y)[0] < W - 12; // en el teléfono la planta queda fuera de cuadro
+  const yLugar = (l) => Math.round(proyectar(l.x, l.y)[1]);
+  const xEscultura = () => Math.round(W * (angosta() ? 0.3 : 0.13));
+
+  const puntos = (lista) => Array.from({ length: lista.length / 2 }, (_, i) => [lista[i * 2], lista[i * 2 + 1]]);
+  function recorrer(pts, paso, f) { // camina por una línea del plano: f(x, y, dirección x, dirección y)
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], largo = Math.hypot(x1 - x0, y1 - y0);
+      for (let d = 0; d < largo; d += paso) f(x0 + (x1 - x0) * d / largo, y0 + (y1 - y0) * d / largo, (x1 - x0) / largo, (y1 - y0) / largo);
+    }
+  }
+  function rellenar(pts, f) { // recorre por dentro un polígono de la pantalla: f(fila, desde, hasta)
+    const ys = pts.map((p) => p[1]);
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) {
+      const cruces = [];
+      pts.forEach(([x0, y0], i) => {
+        const [x1, y1] = pts[(i + 1) % pts.length], m = y + 0.5;
+        if ((y0 <= m) !== (y1 <= m)) cruces.push(x0 + (x1 - x0) * (m - y0) / (y1 - y0));
+      });
+      cruces.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < cruces.length; i += 2) f(y, Math.round(cruces[i]), Math.round(cruces[i + 1]));
+    }
+  }
+  const partido = (pts) => { const res = []; recorrer(pts, 40, (x, y) => res.push(proyectar(x, y))); res.push(proyectar(...pts.at(-1))); return res; };
+
+  let agua = [], orillas = [], paseo = []; // agua: 1 donde hay bahía; orillas: [x, fila] donde empieza; paseo: camino de la costanera
+  const hayAgua = (x, y) => agua[Math.round(y) * W + Math.round(x)] === 1;
+
+  let ciudad, luces, humos; // luces: [x, y, ancho, alto] de cada ventana o farol
 
   function casa(g, x, y, w, n) {
-    const techo = elegir(TECHOS, n), muro = elegir(MUROS, n + 0.3);
-    const ht = Math.max(2, Math.round(w * 0.42)), hm = Math.max(1, Math.round(w * 0.36));
-    const y0 = y - hm - ht, claro = rgb(mezcla(techo, [255, 255, 255], 0.22)), oscuro = rgb(mezcla(techo, [20, 20, 45], 0.25));
-    caja(g, rgb(muro), x + 1, y - hm, w - 2, hm);
-    caja(g, rgb(mezcla(muro, [40, 40, 70], 0.3)), x + w - 1 - Math.round(w * 0.2), y - hm, Math.round(w * 0.2), hm);
-    const cuatroAguas = azar(n + 0.6) > 0.65;
-    for (let r = 0; r < ht; r++) {
-      const margen = Math.round((1 - r / ht) * w * (cuatroAguas ? 0.42 : 0.1));
-      caja(g, rgb(techo), x + margen, y0 + r, w - margen * 2, 1);
-      if (cuatroAguas) caja(g, oscuro, x + w / 2, y0 + r, w / 2 - margen, 1);
-      else if (w > 8) for (let k = margen + 2; k < w - margen; k += 3) caja(g, oscuro, x + k, y0 + r, 1, 1); // zinc acanalado
+    const d = en(g, x, y), techo = elegir(TECHOS, n), muro = elegir(MUROS, n + 0.3);
+    const ht = Math.max(2, Math.round(w * 0.4)), hm = Math.max(2, Math.round(w * 0.36));
+    const claro = rgb(mezcla(techo, [255, 255, 255], 0.28)), oscuro = rgb(mezcla(techo, [20, 20, 45], 0.24));
+    const lado = Math.round(w * 0.22);
+    d(SOMBRA, 0, 0, w + 2, 1);
+    d(rgb(muro), 1, -hm, w - 2, hm);
+    if (azar(n + 0.2) > 0.5) for (let k = 1; k < hm; k += 2) d(rgb(mezcla(muro, [60, 50, 60], 0.12)), 1, -k, w - 2, 1); // tablas
+    d(rgb(mezcla(muro, [40, 40, 70], 0.28)), w - 1 - lado, -hm, lado, hm);
+    const cuatroAguas = azar(n + 0.6) > 0.6, vuelo = cuatroAguas ? 0.34 : 0.08;
+    for (let f = 0; f < ht; f++) {
+      const m = Math.round((1 - f / ht) * w * vuelo);
+      d(rgb(techo), m, -hm - ht + f, w - m * 2, 1);
+      if (cuatroAguas) d(oscuro, w / 2, -hm - ht + f, w / 2 - m, 1);
+      else if (f > ht / 2) d(oscuro, m, -hm - ht + f, w - m * 2, 1); // la parte baja del techo, en sombra
     }
-    const m = Math.round(w * (cuatroAguas ? 0.42 : 0.1));
-    caja(g, claro, x + m, y0, w - m * 2, 1);
-    if (w > 6) caja(g, oscuro, x, y - hm, w, 1);
-    if (w > 9) {
-      const cx = Math.round(x + w * (0.25 + azar(n + 0.8) * 0.4));
-      caja(g, "#6d4b45", cx, y0 - 2, 2, 4);
-      if (azar(n + 0.9) > 0.72) humos.push([cx, y0 - 3, n]);
-    } else if (azar(n + 0.9) > 0.9) {
-      humos.push([Math.round(x + w / 2), y0 - 1, n]);
+    d(claro, w * vuelo, -hm - ht, w - Math.round(w * vuelo) * 2, 1);
+    d(oscuro, 0, -hm, w, 1);
+    if (azar(n + 0.8) > 0.5) { // chimenea, a veces con humo
+      const cx = Math.round(w * (0.25 + azar(n + 0.8) * 0.4));
+      d("#8a5a50", cx, -hm - ht - 1, 1, 2);
+      if (azar(n + 0.9) > 0.9) humos.push([x + cx, y - hm - ht - 2, n]);
     }
-    if (w > 7) caja(g, rgb(mezcla(techo, [40, 25, 25], 0.5)), x + w - 4, y - 2, 1, 2);
-    const lado = w > 13 ? 2 : 1;
-    for (let k = 2, i = 0; k < w - 2 - lado && hm > 1; k += lado + (w > 13 ? 4 : 2), i++) {
-      const vx = Math.round(x + k), vy = y - hm + (hm > 4 ? 2 : 1);
-      caja(g, "#3a4a62", vx, vy, lado, lado);
-      if (azar(n * 3 + i) > 0.45) luces.push([vx, vy, lado]);
+    if (w > 6) d(rgb(mezcla(techo, [45, 25, 25], 0.55)), Math.round(w * 0.45), -2, 1, 2);
+    for (const k of w > 6 ? [2, w - 3] : [2]) {
+      d("#34455e", k, -hm + (hm > 2 ? 1 : 0), 1, 1);
+      if (azar(n * 3 + k) > 0.35) luces.push([x + k, y - hm + (hm > 2 ? 1 : 0), 1, 1]);
     }
   }
 
-  function arbol(g, x, y, h) { // cipreses
-    for (let r = 0; r < h; r++) {
-      const a = Math.max(1, Math.round(Math.sin(((r + 1) / h) * 2.6) * h * 0.34));
-      caja(g, "#2c5540", x - a / 2, y - h + r, a, 1);
-      if (a > 2) caja(g, "#477a52", x - a / 2, y - h + r, 1, 1);
+  function cipres(g, x, y, h) {
+    for (let f = 0; f < h; f++) {
+      const a = Math.max(1, Math.round(Math.sin(((f + 1) / h) * 2.6) * h * 0.36));
+      caja(g, "#264b39", x - a / 2, y - h + f, a, 1);
+      if (a > 2) caja(g, (f + x) % 3 ? "#3d6c49" : "#558a58", x - a / 2, y - h + f, Math.ceil(a / 3), 1);
+    }
+  }
+
+  function copa(g, x, y, n) { // árboles redondos, inclinados por el viento del oeste
+    const R = 4 + Math.round(azar(n) * 2);
+    caja(g, "#4d3b2c", x, y - 4, 1, 4);
+    for (let j = -R; j <= R * 0.6; j++) for (let i = -R; i <= R + 2; i++) {
+      if (Math.hypot(i - (R - j) * 0.18, j * 1.35) > R - azar(i * 7 + j * 3 + n) * 1.3) continue;
+      caja(g, i + j < -R * 0.4 ? "#54804f" : (i * 3 + j * 5) % 4 ? "#2f5740" : "#3f6b48", x + i, y - 3 - R * 0.7 + j, 1, 1);
     }
   }
 
   // Iglesia San Francisco de Sales: blanca, con torre de techo rojo y reloj
   function iglesiaSales(g, x, y) {
-    caja(g, "#f3f0e6", x - 6, y - 7, 13, 7);
-    caja(g, "#f3f0e6", x - 4, y - 10, 9, 4);
-    caja(g, "#cfcabd", x + 4, y - 7, 3, 7);
-    [[-6, 8], [-5, 8], [-4, 11], [-3, 12], [3, 12], [4, 11], [5, 8], [6, 8]].forEach(([dx, h]) => caja(g, "#8f3b35", x + dx, y - h, 1, 1));
-    caja(g, "#faf7ee", x - 2, y - 18, 5, 18);
-    caja(g, "#cfcabd", x + 2, y - 18, 1, 18);
-    caja(g, "#8f3b35", x - 3, y - 18, 7, 1);
-    [[2, 5], [1, 3], [0, 1]].forEach(([d, w], i) => caja(g, "#b8473e", x - d, y - 19 - i, w, 1));
-    caja(g, "#e9e4d4", x, y - 23, 1, 2);
-    caja(g, "#7a2f2b", x - 1, y - 16, 3, 2);
-    caja(g, "#40556b", x - 1, y - 13, 3, 2); // reloj
-    caja(g, "#e8eef0", x, y - 13, 1, 1);
-    caja(g, "#6d2d2a", x - 1, y - 4, 3, 4);
-    for (const dx of [-4, 4]) { caja(g, "#6d2d2a", x + dx, y - 7, 1, 2); luces.push([x + dx, y - 7, 1]); }
-    luces.push([x, y - 16, 1], [x, y - 13, 1]);
+    const d = en(g, x, y), rojo = "#8f3b35", vino = "#6d2d2a";
+    d(SOMBRA, -11, 0, 25, 1);
+    d("#f3f0e6", -11, -12, 23, 12);
+    for (let k = -10; k < 0; k += 2) d("#e2ddce", -11, k, 19, 1);
+    d("#d3cebf", 8, -12, 4, 12);
+    for (let i = 0; i < 5; i++) { // faldones del techo
+      d("#f3f0e6", -10 + i, -13 - i, 21 - i * 2, 1);
+      d(rojo, -11 + i, -13 - i, 2, 1);
+      d(rojo, 10 - i, -13 - i, 2, 1);
+    }
+    d("#faf7ee", -4, -31, 9, 31);
+    d("#d3cebf", 3, -31, 2, 31);
+    d(rojo, -5, -31, 11, 1);
+    d(rojo, -4, -23, 9, 1);
+    for (let i = 0; i < 6; i++) {
+      d("#b8473e", -5 + i, -32 - i, 11 - i * 2, 1);
+      d("#8f3630", 1, -32 - i, 5 - i, 1);
+      d("#d4705f", -5 + i, -32 - i, 1, 1);
+    }
+    d("#f4efdf", 0, -41, 1, 4);
+    d("#f4efdf", -1, -40, 3, 1);
+    d("#7a2f2b", -2, -29, 5, 5); // campanario
+    d("#d9a441", -1, -27, 1, 1);
+    d("#f3f0e6", 0, -29, 1, 5);
+    d("#40556b", -2, -22, 5, 5); // reloj
+    d("#eef3f4", -1, -22, 3, 5);
+    d("#eef3f4", -2, -21, 5, 3);
+    d("#2b3440", 0, -21, 1, 2);
+    d("#2b3440", 1, -20, 1, 1);
+    d(vino, -1, -15, 3, 4);
+    d(rojo, -3, -9, 7, 1);
+    d(vino, -2, -8, 5, 8);
+    d("#8f4a44", 0, -8, 1, 8);
+    for (const dx of [-9, 7]) {
+      d(rojo, dx, -11, 3, 1);
+      d(vino, dx, -10, 3, 4);
+      d(vino, dx, -4, 2, 2);
+      luces.push([x + dx, y - 10, 3, 4]);
+    }
+    d("#8d8a82", -11, -1, 9, 1);
+    d("#8d8a82", 3, -1, 9, 1);
+    luces.push([x - 2, y - 29, 2, 5], [x + 1, y - 29, 2, 5], [x - 1, y - 15, 3, 4]);
   }
 
   // Iglesia nueva, frente a la Plaza de Armas: techos celestes y torre gris
   function iglesiaNueva(g, x, y) {
-    caja(g, "#b9b4a6", x - 10, y - 14, 4, 14);
-    caja(g, "#949083", x - 7, y - 14, 1, 14);
-    caja(g, "#b5483f", x - 11, y - 15, 6, 2);
-    caja(g, "#b5483f", x - 10, y - 16, 4, 1);
-    caja(g, "#e9e4d4", x - 8, y - 18, 1, 2);
-    caja(g, "#3b4a58", x - 9, y - 12, 2, 2);
-    caja(g, "#cbc5b5", x - 11, y - 3, 23, 3);
-    for (let i = 0; i < 4; i++) caja(g, i ? "#46aedb" : "#7fcdec", x - 10 + i * -0.4, y - 7 + i, 21 + i * 0.8, 1);
-    for (let i = 0; i < 7; i++) { // frontón, con el techo hacia la derecha
-      caja(g, i % 2 ? "#2f93c4" : "#3aa0d0", x - 1 + i, y - 12 + i, 8, 1);
-      caja(g, "#d6d0c0", x - 1 - i, y - 12 + i, i * 2 + 1, 1);
-      caja(g, "#7fcdec", x - 1 - i, y - 12 + i, 1, 1);
-      caja(g, "#7fcdec", x - 1 + i, y - 12 + i, 1, 1);
+    const d = en(g, x, y);
+    d(SOMBRA, -19, 0, 41, 1);
+    d("#b9b4a6", -17, -27, 7, 27); // torre
+    d("#949083", -12, -27, 2, 27);
+    for (const dx of [-16, -14]) { d("#3b4a58", dx, -19, 1, 4); luces.push([x + dx, y - 19, 1, 4]); }
+    d("#3b4a58", -16, -25, 3, 3);
+    d("#e9edf0", -15, -24, 1, 1);
+    d("#b5483f", -18, -29, 9, 3);
+    d("#b5483f", -17, -31, 7, 2);
+    d("#8f3630", -12, -31, 2, 4);
+    d("#d4705f", -17, -31, 5, 1);
+    d("#f4efdf", -14, -35, 1, 4);
+    d("#f4efdf", -15, -34, 3, 1);
+    d("#cbc5b5", -19, -6, 39, 6); // alas
+    for (let i = 0; i < 8; i++) d(i ? "#46aedb" : "#9adcf3", -17 - i * 0.4, -13 + i, 35 + i * 0.8, 1);
+    for (let k = -15; k < 18; k += 4) d("#3796c4", k, -12, 1, 6);
+    for (let i = 0; i < 12; i++) { // frontón, con el techo hacia la derecha
+      d(i % 3 ? "#2f93c4" : "#3ba3d2", 1 + i, -24 + i, 9, 1);
+      d("#d6d0c0", 1 - i, -24 + i, i * 2 + 1, 1);
+      d("#9adcf3", -i, -24 + i, 2, 1);
+      d("#9adcf3", 1 + i, -24 + i, 2, 1);
     }
-    caja(g, "#d6d0c0", x - 6, y - 5, 11, 5);
-    caja(g, "#5b4a3a", x - 2, y - 7, 3, 6);
-    caja(g, "#e8e2d2", x - 1, y - 7, 1, 6);
-    for (const dx of [5, 8]) { caja(g, "#3b4a58", x + dx, y - 2, 2, 1); luces.push([x + dx, y - 2, 1]); }
-    luces.push([x - 2, y - 5, 1], [x, y - 5, 1]);
+    d("#d6d0c0", -10, -12, 23, 12);
+    d("#b7b1a1", 11, -12, 2, 12);
+    d("#4a3c31", -2, -17, 7, 1); // vitral
+    d("#4a3c31", -3, -16, 9, 14);
+    for (let k = 0; k < 13; k += 3) d(k % 2 ? "#6f88a6" : "#8d6a4f", -3, -15 + k, 9, 1);
+    d("#f4efe0", 1, -17, 1, 15);
+    d("#f4efe0", -3, -11, 9, 1);
+    for (const dx of [14, 17]) { d("#3b4a58", dx, -4, 2, 2); luces.push([x + dx, y - 4, 2, 2]); }
+    luces.push([x - 3, y - 16, 4, 5], [x + 2, y - 16, 4, 5], [x - 3, y - 10, 4, 8], [x + 2, y - 10, 4, 8]);
+    for (let k = -19; k < 21; k += 2) d("#f1eee4", k, -1, 1, 2); // reja blanca
   }
 
   // Plaza Selk'nam: puntas rojas con franjas blancas y figuras envueltas en mantos
   function plazaSelknam(g, x, y) {
-    caja(g, "#c9b67e", x - 11, y - 3, 22, 4);
-    [[-4, 6], [0, 8], [4, 6]].forEach(([dx, h]) => {
-      for (let j = 0; j < h; j++) { const m = Math.round((j / h) * 2); caja(g, "#c8402f", x + dx - m, y - h + j, m * 2 + 1, 1); }
-      caja(g, "#ffffff", x + dx, y - h, 1, h - 1);
-    });
-    caja(g, "#2e2c30", x - 1, y - 3, 3, 1);
-    [-10, -7, 8].forEach((dx, i) => {
-      caja(g, "#8a4a38", x + dx, y - 4 + (i % 2), 2, 4);
-      caja(g, "#6b3629", x + dx + 1, y - 3 + (i % 2), 1, 3);
-      caja(g, "#a35b45", x + dx, y - 5 + (i % 2), 1, 1);
-    });
+    const d = en(g, x, y);
+    d("#cbb981", -18, -5, 36, 7);
+    for (let k = 0; k < 26; k++) d(k % 3 ? "#b9a66c" : "#dccb95", -18 + azar(k) * 34, -4 + azar(k + 50) * 5, 2, 1);
+    for (let k = -18; k < 18; k += 4) d("#7d6145", k, 0, 1, 2);
+    d("#7d6145", -18, 0, 36, 1);
+    for (const [dx, h] of [[-6, 11], [6, 11], [0, 14]]) {
+      for (let j = 0; j < h; j++) {
+        const m = Math.round(Math.sqrt(j / h) * 3.4);
+        d("#c8402f", dx - m, -h - 1 + j, m * 2 + 1, 1);
+        d("#96291f", dx + m, -h - 1 + j, 1, 1);
+      }
+      d("#ffffff", dx, -h - 2, 1, h);
+      d("#ffffff", dx - 1, -h, 3, 1);
+      d("#2e2c30", dx + 2, -3, 1, 1);
+      d("#2e2c30", dx - 2, -5, 1, 1);
+    }
+    d("#2e2c30", -2, -6, 5, 4);
+    d("#e8c63c", -2, -6, 5, 3);
+    d("#4d7fc0", -1, -5, 3, 1);
+    d("#ffffff", -3, -2, 7, 1);
+    for (const [dx, dy] of [[-15, 0], [-11, 1], [12, 0], [16, 1]]) {
+      d("#8a4a38", dx, -6 + dy, 3, 5);
+      d("#a35b45", dx, -8 + dy, 2, 6);
+      d("#6b3629", dx + 1, -5 + dy, 1, 4);
+      d("#6b3629", dx, -2 + dy, 3, 1);
+      d("#54291f", dx, -7 + dy, 1, 1);
+    }
   }
 
   // Parque Croata: obelisco blanco y Monumento a los Inmigrantes
   function parqueCroata(g, x, y) {
-    caja(g, "#7f9a58", x - 11, y - 3, 22, 4);
-    caja(g, "#c9c0a8", x - 11, y, 22, 1);
-    caja(g, "#f7f5ee", x - 7, y - 11, 2, 10);
-    caja(g, "#c9c6bc", x - 6, y - 10, 1, 9);
-    caja(g, "#f7f5ee", x - 7, y - 12, 1, 1);
-    caja(g, "#dedbd0", x - 8, y - 2, 4, 2);
-    for (let j = 0; j < 4; j++) caja(g, "#b4b3ab", x + 3 - j * 0.5, y - 4 + j, 3 + j, 1);
-    caja(g, "#a3a39c", x + 2, y - 9, 5, 5);
-    caja(g, "#c4c4bc", x + 3, y - 10, 3, 1);
-    caja(g, "#c4c4bc", x + 2, y - 9, 2, 2);
-    caja(g, "#85857f", x + 2, y - 7, 5, 1);
-    caja(g, "#c4c4bc", x + 4, y - 13, 1, 3);
-    caja(g, "#c4c4bc", x, y - 8, 2, 1);
-    caja(g, "#c4c4bc", x + 7, y - 9, 2, 1);
-    for (const dx of [-2, 10]) { caja(g, "#3d444e", x + dx, y - 6, 1, 6); caja(g, "#f4f1e2", x + dx, y - 7, 1, 1); luces.push([x + dx, y - 7, 1]); }
+    const d = en(g, x, y);
+    d("#7f9a58", -19, -5, 38, 7);
+    for (let k = 0; k < 30; k++) d(k % 2 ? "#6b8849" : "#94ad68", -19 + azar(k + 8) * 36, -5 + azar(k + 90) * 6, 2, 1);
+    d("#cfc6ae", -19, 1, 38, 1);
+    d("#a9604a", -6, -2, 8, 1);
+    for (const dx of [15, 17]) d("#dfe2e3", dx, -18, 1, 15); // astas
+    d("#dedbd0", -16, -3, 7, 3);
+    d("#cfccc0", -15, -5, 5, 2);
+    d("#f7f5ee", -14, -19, 3, 14);
+    d("#c9c6bc", -12, -19, 1, 14);
+    d("#f7f5ee", -13, -21, 1, 2);
+    d("#5b6b88", -13, -12, 1, 2);
+    for (let j = 0; j < 8; j++) {
+      d("#bcbbb2", 5 - j * 0.35, -8 + j, 6 + j * 0.7, 1);
+      d("#92928b", 10, -8 + j, 1 + j * 0.35, 1);
+    }
+    d("#3b3d42", 5, -5, 2, 2);
+    d("#3b3d42", 8, -5, 2, 2);
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (Math.hypot(i, j) < 4.4) d(i + j < -2 ? "#d3d3cb" : i + j > 3 ? "#85857f" : "#aaaaa2", 7 + i, -12 + j, 1, 1);
+    d("#77776f", 3, -11, 9, 1);
+    d("#d3d3cb", 8, -21, 1, 5);
+    d("#c4c4bc", 0, -13, 3, 1);
+    d("#c4c4bc", 11, -16, 2, 1);
+    d("#c4c4bc", 13, -17, 1, 1);
+    for (const dx of [-5, 14]) {
+      d("#33383f", dx, -10, 1, 10);
+      d("#33383f", dx - 1, -10, 3, 1);
+      for (const k of [-1, 1]) { d("#f4f1e2", dx + k, -11, 1, 1); luces.push([x + dx + k, y - 11, 1, 1]); }
+    }
   }
 
   // Planta Nova Austral: galpones blancos de techo azul
   function planta(g, x, y) {
-    [[-14, 16, 0, 7], [3, 12, 1, 5]].forEach(([dx, w, dy, h]) => {
-      const b = y + dy;
-      caja(g, "#eef1f0", x + dx, b - h, w, h);
-      for (let k = 2; k < w; k += 3) caja(g, "#d3dada", x + dx + k, b - h, 1, h);
-      caja(g, "#2a64a8", x + dx - 1, b - h - 1, w + 2, 2);
-      caja(g, "#4c8bcc", x + dx, b - h - 2, w, 1);
-      caja(g, "#4f606e", x + dx + 2, b - 3, 3, 3);
-      caja(g, "#4f606e", x + dx + w - 5, b - 3, 3, 3);
-      luces.push([x + dx + 1, b - h + 2, 1], [x + dx + w - 2, b - h + 2, 1]);
-    });
+    for (const [dx, w, dy, h] of [[-24, 27, 0, 10], [4, 20, 2, 8]]) {
+      const d = en(g, x + dx, y + dy);
+      d(SOMBRA, 0, 0, w + 2, 1);
+      d("#eef1f0", 0, -h, w, h);
+      for (let k = 2; k < w; k += 3) d("#d5dcdc", k, -h, 1, h);
+      d("#b9c3c5", w - 3, -h, 3, h);
+      d("#dfe5e6", w * 0.5, -h - 5, 3, 2);
+      d("#2a64a8", -1, -h - 2, w + 2, 3);
+      d("#5796d3", 0, -h - 3, w, 1);
+      for (let k = 3; k < w; k += 5) d("#22528b", k, -h - 2, 1, 2);
+      for (const k of [3, w - 10]) { d("#56687a", k, -5, 5, 5); d("#6f8293", k, -4, 5, 1); d("#6f8293", k, -2, 5, 1); }
+      for (const k of [2, w / 2, w - 4]) luces.push([x + dx + Math.round(k), y + dy - h + 2, 2, 1]);
+    }
+    const d = en(g, x - 12, y + 4); // camión
+    d("#f3f3ef", 0, -5, 8, 4);
+    d("#c2493d", 8, -4, 3, 3);
+    d("#33455a", 9, -4, 2, 1);
+    d("#25282d", 1, -1, 2, 1);
+    d("#25282d", 8, -1, 2, 1);
   }
 
-  // Muelle de pilotes con lanchas de pesca
+  // Lancha de pesca. tinte adapta los colores a la luz cuando se dibuja en movimiento. Devuelve su ventana.
+  function lancha(g, x, y, w, casco, tinte = (h) => h) {
+    x = Math.round(x); y = Math.round(y);
+    const pieza = en(g, x, y), d = (color, ...r) => pieza(tinte(color), ...r);
+    const cab = Math.round(w * 0.3), cx = Math.round(w * 0.58);
+    d("#b8483c", 2, 1, w - 4, 1);
+    d(casco, 1, -1, w - 2, 2);
+    d(casco, 0, -2, w, 1);
+    d("#f1eee4", -1, -3, w + 2, 1);
+    d(casco, w - 1, -5, 3, 2);
+    d("#f3f1ea", cx, -9, cab, 6);
+    d("#cfd2cf", cx + cab - 1, -9, 1, 6);
+    d("#d9772f", cx - 1, -10, cab + 2, 1);
+    d("#33455a", cx + 1, -8, cab - 2, 2);
+    d("#57483c", cx - 3, -15, 1, 12);
+    d("#57483c", cx - 8, -12, 6, 1);
+    d("#d98a3a", 2, -5, 3, 2);
+    d("#3f7d5a", 5, -4, 2, 1);
+    return [x + cx + 1, y - 8, cab - 2, 2];
+  }
+
+  // Letras de acero de la costanera
+  function letras(g, x, y) {
+    const d = en(g, x, y), fuente = angosta() ? CHICAS : GRANDES, col = angosta() ? 3 : 5, alto = angosta() ? 5 : 7, paso = col + 2, w = 8 * paso;
+    const x0 = -Math.round(w / 2);
+    d(SOMBRA, x0 - 1, 1, w + 4, 1);
+    d("#5f6f42", x0 - 2, -alto - 3, w + 4, alto + 1); // seto detrás, para que resalten
+    for (let k = 0; k < w + 4; k += 2) d(k % 3 ? "#6f8150" : "#51603a", x0 - 2 + k, -alto - 4 + azar(k) * 2, 2, 1);
+    d("#d9d5c9", x0 - 2, -2, w + 4, 3); // muro bajo de hormigón
+    d("#aaa598", x0 - 2, 0, w + 4, 1);
+    for (const [tono, corre] of [["#2b3036", 1], ["#f6f8f9", 0]]) [..."PORVENIR"].forEach((l, n) => [...(l === "I" ? "0".repeat(col >> 1) + "1" + "0".repeat(col >> 1) : "").repeat(alto) || fuente[l]].forEach((v, i) => {
+      if (v === "1") d(tono, x0 + corre + n * paso + (i % col), -2 - alto + Math.floor(i / col), 1, 1);
+    }));
+  }
+
+  const CISNE = [".ww..........", ".www.w...bb..", "..wwww..bwbr.", "..wwwww..b...", "...wwwww.b...", "..wwwwwwbb...", ".wwwwwwwwb...", "..wwwwwwww...", "...gggggg....", "..zzzzzzzz..."];
+  const PLUMAS = { w: "#fafaf7", g: "#cfd1cd", b: "#1f2126", r: "#c8402f", z: "#2f6fa8" };
+  function cisneMonumento(g, x, y) { // monumento al cisne de cuello negro
+    CISNE.forEach((fila, j) => [...fila].forEach((k, i) => { if (PLUMAS[k]) caja(g, PLUMAS[k], x - 6 + i, y - 9 + j, 1, 1); }));
+  }
+
+  function gradas(g, x, y) { // gradas curvas de la explanada
+    for (let j = 0; j < 4; j++) for (let dx = -13 + j * 2; dx <= 13 - j * 2; dx++) {
+      const b = y - 5 + j + Math.round(Math.sqrt(Math.max(0, 1 - (dx / 14) ** 2)) * -3);
+      caja(g, j % 2 ? "#b9b4a6" : "#e3dfd3", x + dx, b, 1, 2);
+    }
+    caja(g, "#cdc8ba", x - 6, y - 2, 13, 3);
+    caja(g, "#b3ada0", x - 6, y, 13, 1);
+    caja(g, "#f5f3ec", x, y - 9, 2, 8); // pilar blanco
+    caja(g, "#c9c6bc", x + 1, y - 9, 1, 8);
+  }
+
+  function juegos(g, x, y) { // Parque del Oso
+    const d = en(g, x, y);
+    d("#c98f5a", -9, -2, 18, 3);
+    d("#d6402f", -8, -8, 1, 8);
+    d("#d6402f", -3, -8, 1, 8);
+    d("#d6402f", -8, -8, 6, 1);
+    d("#3a3f45", -6, -7, 1, 4);
+    d("#e8c63c", -7, -3, 3, 1);
+    d("#3f7fb5", 1, -7, 3, 6);
+    d("#e8c63c", 0, -8, 5, 1);
+    for (let k = 0; k < 4; k++) d("#e8c63c", 4 + k, -6 + k, 2, 1);
+    d("#7a4f38", 10, -4, 3, 4); // el oso
+    d("#7a4f38", 10, -6, 2, 2);
+  }
+
+  // Muelle de pilotes
   function muelle(g, x, y) {
-    caja(g, "#8b7358", x - 9, y - 3, 15, 1);
-    caja(g, "#5f4c3b", x - 9, y - 2, 15, 1);
-    for (let k = 0; k < 15; k += 2) caja(g, "#3d3129", x - 9 + k, y - 1, 1, 4);
-    caja(g, "#4a4038", x - 6, y - 10, 1, 7); // grúa
-    caja(g, "#4a4038", x - 6, y - 10, 4, 1);
-    [[4, 2, 13], [-4, 6, 11]].forEach(([dx, dy, w], i) => {
-      const b = y + dy;
-      caja(g, "#1f6aa5", x + dx, b - 1, w, 2);
-      caja(g, "#3b8ac6", x + dx - 1, b - 2, w + 2, 1);
-      caja(g, "#b8483c", x + dx + 1, b + 1, w - 2, 1);
-      caja(g, "#f3f1ea", x + dx + w - 6, b - 6, 4, 4);
-      caja(g, "#33455a", x + dx + w - 5, b - 5, 2, 1);
-      caja(g, "#d98a3a", x + dx + 2, b - 4, 3, 2);
-      caja(g, "#57483c", x + dx + w - 8, b - 10, 1, 8);
-      luces.push([x + dx + w - 5, b - 5, 1 + i % 1]);
-    });
+    const d = en(g, x, y);
+    for (let k = 0; k < 26; k += 3) { d("#3d3129", -17 + k, -1, 1, 7); d("#57463a", -16 + k, -1, 1, 5); }
+    d("#9b8163", -18, -4, 28, 1);
+    d("#7a634c", -18, -3, 28, 2);
+    for (let k = 0; k < 28; k += 4) d("#5f4c3b", -18 + k, -4, 1, 3);
+    d("#4a4038", -13, -15, 1, 11); // grúa
+    d("#4a4038", -13, -15, 8, 1);
+    d("#8d8378", -6, -14, 1, 5);
+    d("#c9b79a", -3, -8, 5, 4);
+    d("#8f3b35", -4, -9, 7, 1);
   }
 
-  // Escultura selk'nam del mirador: gorro tejido, pintura blanca, faldón de piel y arco, tallada en madera
-  const FIGURA = [
-    "k", "kcC", "kcC", "kckcC", "kcckC", "kckccCC", "kcckccC", "CkccCcC", "lsssd", "lbsbd", "lwdwd", "lwswd", "lsCsd", "ssd", "lsd",
-    "llsssssdd", "llwsswsswdd", "lsdwsswsswdsd", "lsdwlswslwdsd", "lsdwsdwdswdsd", "lsdwsswsswdsd", "ls.wlswswd.sd", "ls.wsswswd.sd", "ls.wsdwsWd.sd", "ls.wsswswd.sd",
-    "ls.fFffFfF.sd", "lsfFffFffFfsd", "lsFffFffFfFsd", "sdffFfFffFfdd", "ffFffFffFfF", "FfFffFfFffF", "fFfFffFfFfF", "F.fF.Ff.F",
-    "lssd.lssd", "lssd.lssd", "lsd...lsd", "lsd...lsd", "ldd...ldd", "lsd...lsd", "lsd...lsd", "lsd...lsd", "lsd...lsd", "llssd.llssd",
-  ];
-  const MADERA = { c: "#8a6a48", C: "#5d452e", k: "#b08d62", l: "#e0a055", s: "#c27a36", d: "#8c5124", w: "#fbf3e2", W: "#fbf3e2", f: "#9c7850", F: "#6b4e33", b: "#3a2416" };
+  // Escultura selk'nam del mirador: gorro tejido, pintura blanca, faldón de piel y arco, tallada en madera.
+  // Se modela fila por fila en una escala de 62 de alto, más el pedestal.
+  const escala = () => (angosta() ? 0.86 : 1);
+  const altoEscultura = () => Math.round(escala() * 74);
   function escultura(g, x, y) {
-    const alto = FIGURA.length;
-    caja(g, "#a85a2a", x - 8, y - 8, 17, 8);
-    caja(g, "#d08044", x - 8, y - 8, 17, 1);
-    caja(g, "#7a3d1c", x + 5, y - 7, 4, 7);
-    for (const j of [5, 3]) caja(g, "#8c4822", x - 8, y - j, 13, 1);
-    FIGURA.forEach((fila, j) => [...fila].forEach((k, i) => { if (MADERA[k]) caja(g, MADERA[k], x - Math.floor(fila.length / 2) + i, y - 8 - alto + j, 1, 1); }));
-    caja(g, "#54371f", x + 7, y - 8 - 20, 1, 20); // arco
-    caja(g, "#3a2416", x + 8, y - 8 - 17, 1, 14);
+    const k = escala(), N = Math.round(62 * k), ped = Math.round(12 * k), y0 = y - ped - N;
+    const pon = (color, dx, j) => caja(g, color, x + Math.round(dx), y0 + Math.round(j), 1, 1);
+    const PIEL = ["#e6a75e", "#c67e3a", "#8f5527"], BRAZO = ["#d4934b", "#b36e30", "#7d4820"];
+    const barra = (j, centro, medio, tonos) => { // una fila de un volumen redondo, con luz desde la izquierda
+      for (let dx = Math.round((centro - medio) * k); dx <= Math.round((centro + medio) * k); dx++) {
+        const q = (dx / k - centro) / medio, veta = azar(dx * 5.3 + Math.floor(j / 5) * 1.7) > 0.8;
+        pon(q < -0.45 ? tonos[0] : q > 0.4 || veta ? tonos[2] : tonos[1], dx, j);
+      }
+    };
+    for (let j = 0; j < N; j++) {
+      const u = j / k;
+      if (u < 14) { // gorro
+        const h = Math.round(5 * Math.sqrt((u + 0.6) / 14) * k);
+        for (let dx = -h; dx <= h; dx++) pon((dx + j) % 2 ? (dx < 0 ? "#b4926a" : "#84643f") : dx > 1 ? "#5a432c" : "#957350", dx, j);
+      } else if (u < 22) barra(j, 0, u < 19 ? 3.7 : 2.9, PIEL);
+      else if (u < 24.5) barra(j, 0, 2, [PIEL[1], PIEL[1], PIEL[2]]);
+      else if (u < 27) barra(j, 0, 5 + (u - 24.5) * 1.8, PIEL);
+      if (u >= 27 && u < 46) for (const lado of [-8, 8]) barra(j, lado, 1.7, BRAZO);
+      if (u >= 27 && u < 39) barra(j, 0, 5.6 - Math.max(0, u - 30) * 0.12, PIEL);
+      if (u >= 38 && u < 50) { // faldón de piel
+        const h = Math.round((5.6 + (u - 38) * 0.11) * k);
+        for (let dx = -h; dx <= h; dx++) {
+          if (u >= 48 && azar(dx * 3 + 4) < (u - 47) / 3) continue;
+          const q = azar(dx * 2.7 + j * 1.9);
+          pon(u < 39.5 ? "#5d452e" : q > 0.66 ? "#b08d62" : q > 0.3 ? "#8d6b46" : "#64492f", dx, j);
+        }
+      }
+      if (u >= 49 && u < 60) for (const lado of [-3.2, 3.2]) barra(j, lado, u < 53 ? 2.2 : u < 56 ? 2 : 1.6, PIEL);
+      if (u >= 60) for (const lado of [-3.6, 3.6]) barra(j, lado, 2.6, BRAZO);
+    }
+    const blanco = "#fbf3e2";
+    for (const lado of [-2, 2]) { // ojos y pintura de la cara
+      pon("#7d4820", lado * k, 15 * k);
+      pon("#2a1a10", lado * k, 16 * k);
+      for (let u = 17; u < 20; u++) pon(blanco, lado * k, u * k);
+    }
+    for (const u of [17, 18]) pon("#8f5527", 0, u * k);
+    for (let dx = -1; dx <= 1; dx++) pon("#5a2f17", dx, 20 * k);
+    for (let u = 26; u < 37; u++) for (const dx of [-3.6, 0, 3.6]) pon(blanco, dx * k, u * k); // franjas del pecho
+    for (let u = 22; u < 61; u++) { // arco y cuerda
+      pon("#4a2f1b", (10 + Math.sin(((u - 22) / 39) * Math.PI) * 2.5) * k, u * k);
+      if (u > 22 && u < 60) pon("#d8c7a0", 10 * k, u * k);
+    }
+    const d = en(g, x, y);
+    d("#a85a2a", -11, -ped, 23, ped);
+    for (let j = 3; j < ped; j += 3) d("#8c4822", -11, -j, 18, 1);
+    d("#7a3d1c", 7, -ped, 5, ped);
+    d("#d98a4b", -11, -ped, 23, 1);
   }
 
   function panel(g, x, y) { // letrero que explica la ceremonia del Hain
-    caja(g, "#b23a3a", x, y - 14, 19, 8);
-    caja(g, "#dfe9e6", x + 1, y - 13, 17, 6);
-    caja(g, "#6f8f96", x + 2, y - 12, 5, 4);
-    for (let j = 0; j < 4; j += 2) caja(g, "#8d9a9a", x + 9, y - 12 + j, 8 - j, 1);
-    caja(g, "#8c2b2e", x + 2, y - 6, 2, 6);
-    caja(g, "#8c2b2e", x + 15, y - 6, 2, 6);
+    const d = en(g, x, y);
+    for (const dx of [3, 24]) { d("#8c2b2e", dx, -10, 2, 10); d("#b23a3a", dx, -10, 1, 10); }
+    d("#b23a3a", 0, -24, 30, 14);
+    d("#dfe9e6", 1, -23, 28, 12);
+    d("#a9cfd0", 1, -23, 11, 12);
+    for (const [cx, cy, color] of [[4, -20, "#5f6c78"], [8, -16, "#e08a2c"]]) { d(color, cx - 1, cy, 4, 2); d(color, cx, cy - 1, 2, 4); } // luna y sol
+    for (let k = 0; k < 4; k++) { d("#4b5358", 14 + k * 4, -22, 3, 4); d("#d7d2c4", 15 + k * 4, -21, 1, 2); }
+    for (let k = 0; k < 3; k++) d("#8d9a9a", 14, -16 + k * 2, 14 - k * 3, 1);
   }
 
-  // Poste de acero con el nombre del mirador, que se lee de abajo hacia arriba
-  const LETRAS = { M: "101111111101101", I: "111010010010111", R: "110101110101101", A: "010101111101101", D: "110101101101110", O: "111101101101111", H: "101101111101101", N: "110101101101101" };
+  // Letras, y poste de acero con el nombre del mirador, que se lee de abajo hacia arriba
+  const GRANDES = { // letras de 5 × 7
+    P: "11110100011000111110100001000010000", V: "10001100011000110001100010101000100", E: "11111100001000011110100001000011111",
+    M: "10001110111010110101100011000110001", I: "11111001000010000100001000010011111", R: "11110100011000111110101001001010001", A: "01110100011000111111100011000110001",
+    D: "11110100011000110001100011000111110", O: "01110100011000110001100011000101110", H: "10001100011000111111100011000110001", N: "10001110011010110011100011000110001",
+  };
+  const CHICAS = { P: "110101110100100", V: "101101101101010", E: "111100110100111", M: "101111111101101", I: "111010010010111", R: "110101110101101", A: "010101111101101", D: "110101101101110", O: "111101101101111", H: "101101111101101", N: "110101101101101" }; // 3 × 5
   function poste(g, x, y) {
-    caja(g, "#b5622d", x, y - 56, 9, 56);
-    caja(g, "#8a441d", x + 7, y - 56, 2, 56);
-    caja(g, "#d07b3f", x, y - 56, 9, 1);
-    [..."MIRADOR HAIN"].forEach((l, n) => [...(LETRAS[l] ?? "")].forEach((v, i) => {
-      if (v === "1") caja(g, "#f6f1e6", x + 1 + Math.floor(i / 3), y - 6 - n * 4 - (i % 3), 1, 1);
+    const grande = !angosta() && bajo >= 140, col = grande ? 5 : 3, alto = grande ? 84 : 56, an = grande ? 10 : 7;
+    const d = en(g, x, y);
+    d("#b5622d", 0, -alto, an, alto);
+    for (let k = 0; k < alto / 3; k++) d(k % 2 ? "#a65626" : "#c2703a", 1 + azar(k) * (an - 2), -azar(k + 20) * (alto - 3), 1, 2);
+    d("#86421c", an, -alto, grande ? 4 : 2, alto);
+    d("#c9733a", 0, -alto, 1, alto);
+    d("#dc8a4c", 0, -alto, an, 1);
+    [..."MIRADOR HAIN"].forEach((l, n) => [...((grande ? GRANDES : CHICAS)[l] ?? "")].forEach((v, i) => {
+      if (v === "1") d("#f8f4ea", (grande ? 2 : 1) + Math.floor(i / col), -(grande ? 8 : 6) - n * (col + 1) - (i % col), 1, 1);
     }));
   }
 
   function farol(g, x, y, h) { // con panel solar
-    caja(g, "#aeb6bb", x, y - h, 1, h);
-    caja(g, "#d5dadc", x - 1, y - h + 14, 3, 5);
-    caja(g, "#aeb6bb", x - 7, y - h + 5, 7, 1);
-    caja(g, "#e6eaeb", x - 8, y - h + 5, 4, 1);
-    luces.push([x - 8, y - h + 6, 2]);
-    for (let r = 0; r < 4; r++) {
-      caja(g, "#3a4a66", x - 5 + r * 0.5, y - h - 3 + r, 11 - r, 1);
-      caja(g, "#8ea0b5", x, y - h - 3 + r, 1, 1);
+    const d = en(g, x, y);
+    d("#aeb6bb", 0, -h, 2, h);
+    d("#7f888e", 1, -h, 1, h);
+    d("#dfe3e4", -1, -h + 20, 4, 8);
+    d("#aeb6bb", 2, -h + 21, 1, 6);
+    d("#aeb6bb", -11, -h + 8, 11, 1);
+    d("#e6eaeb", -13, -h + 7, 7, 2);
+    luces.push([x - 12, y - h + 9, 5, 1]);
+    for (let f = 0; f < 7; f++) {
+      d("#33435f", -9 + f, -h - 5 + f, 18 - f, 1);
+      d("#c5ced6", -9 + f, -h - 5 + f, 1, 1);
+      for (const k of [4, 8, 12]) if (k < 17 - f) d("#5d7496", -9 + f + k, -h - 5 + f, 1, 1);
+    }
+    d("#c5ced6", -9, -h - 5, 18, 1);
+  }
+
+  function pasarela(g, x0, x1, y) { // la pasarela roja que baja por el cerro
+    for (let x = x0; x < x1; x++) {
+      const b = Math.round(y + (x - x0) * 0.05);
+      caja(g, (x - x0) % 3 ? "#8c3429" : "#6d241c", x, b, 1, 3);
+      if ((x - x0) % 5 === 0) caja(g, "#a83a2b", x, b - 9, 1, 9);
+      caja(g, "#c24a37", x, b - 8, 1, 1);
+      caja(g, "#8f3024", x, b - 4, 1, 1);
     }
   }
 
-  function construir() {
-    const g = ciudad = lienzoNuevo(), hz = horizonte(), cosas = [];
-    luces = []; humos = [];
-    for (let x = 0; x < W; x++) { // la pampa baja hasta la orilla
-      const a = cresta(x), b = orilla(x);
-      caja(g, "#b3a273", x, a, 1, b - a);
-      caja(g, "#c4b488", x, a, 1, 1);
-      for (let y = a + 1; y < b; y++) if (azar(x * 3.1 + y * 17) > 0.78) caja(g, azar(x + y * 5) > 0.5 ? "#8f8a58" : "#c2b07c", x, y, 1, 1);
-      caja(g, "#7d6c50", x, b - 2, 1, 1);
-      caja(g, "#5e5344", x, b - 1, 1, x > W * 0.7 ? 2 : 1); // arena oscura
+  function calafate(g, x, y, n) {
+    for (let i = -5; i <= 5; i++) for (let j = 0; j < 5; j++) {
+      if (Math.hypot(i, (j - 1) * 1.6) > 5.2 - azar(i * 3 + j + n) * 1.8) continue;
+      const q = azar(i * 5 + j * 11 + n);
+      caja(g, q > 0.86 ? "#e2b93b" : q > 0.5 ? "#4d6b3c" : "#38532f", x + i, y - j, 1, 1);
     }
-    for (const [u, cae] of [[0.33, 9], [0.57, -7], [0.71, 6]]) for (let y = hz; y < hz + 24; y++) { // calles que bajan a la bahía
-      const q = (y - hz) / 24, m = 1 + Math.round(q * 2);
-      caja(g, "#a29c8d", W * u + cae * q, y, m, 1);
-    }
-    for (let x = 0; x < W; x++) caja(g, "#8d8a84", x, orilla(x) - 4, 1, 1); // costanera
-    const ex = Math.round(W * 0.56); // estanque de agua en lo alto
-    caja(g, "#f2f3ef", ex, cresta(ex) - 6, 4, 7);
-    caja(g, "#c3c9c9", ex + 3, cresta(ex) - 6, 1, 7);
-    caja(g, "#9aa3a5", ex, cresta(ex) - 6, 4, 1);
+  }
 
-    const sitios = Object.values(LUGARES).filter((l) => l.ancho).map((l) => [xLugar(l) - l.ancho / 2, xLugar(l) + l.ancho / 2, hz + l.dy]);
-    for (let fila = 0; fila < 5; fila++) {
-      for (let x = -4, i = 0; x < W; i++) {
-        const n = fila * 211 + i * 3.7, w = Math.round(5 + fila * 0.9 + azar(n) * 2), u = x / W;
-        const y = Math.round(hz + 2 + fila * 4.4 + (azar(n + 5) - 0.5) * 1.6), px = Math.round(x);
-        const lleno = u < 0.06 ? 0.45 : u < 0.72 ? 0.9 : u < 0.9 ? 0.5 : 0.25; // el pueblo se ralea en los bordes
-        const tapa = sitios.some(([a, b, base]) => px < b && px + w > a && y > base - 5); // nada delante de los lugares
-        if (!tapa && azar(n + 9) < lleno) {
-          if (azar(n + 2) < 0.12) cosas.push([y, () => arbol(g, px + 3, y, 6 + Math.round(azar(n) * 3))]);
-          else cosas.push([y, () => casa(g, px, y, w, n)]);
-        }
-        x += w + Math.round(azar(n + 7) * 2);
+  function dibujarTerreno(g) {
+    const hz = horizonte(), fin = loma() + 6, via = new Uint8Array(W * H), verde = new Uint8Array(W * H);
+    agua = new Uint8Array(W * H);
+    rellenar(partido(puntos(MAPA.costa)), (y, a, b) => { if (y < fin) for (let x = Math.max(0, a); x < Math.min(W, b); x++) agua[y * W + x] = 1; });
+    for (let x = 0; x < W; x++) for (let y = cresta(x); y < fin; y++) {
+      if (agua[y * W + x]) continue;
+      const q = azar(x * 3.1 + y * 17);
+      caja(g, y === cresta(x) ? "#cdbf95" : q > 0.94 ? "#857f4f" : q > 0.84 ? "#9c9160" : q > 0.72 ? "#c6b582" : "#b3a273", x, y, 1, 1);
+    }
+
+    const pinta = (mascara, color, x, y, w, h) => {
+      const px = Math.round(x - w / 2), py = Math.round(y - h / 2);
+      for (let j = py; j < py + h; j++) for (let i = px; i < px + w; i++) {
+        if (i < 0 || i >= W || j < hz + 2 || j >= fin || agua[j * W + i]) continue;
+        caja(g, color, i, j, 1, 1);
+        if (mascara) mascara[j * W + i] = 1;
       }
-    }
-    const dibujos = { plaza: plazaSelknam, nueva: iglesiaNueva, sales: iglesiaSales, croata: parqueCroata, planta };
-    for (const [id, f] of Object.entries(dibujos)) cosas.push([hz + LUGARES[id].dy, () => f(g, xLugar(LUGARES[id]), hz + LUGARES[id].dy)]);
-    cosas.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
-    for (let x = 5; x < W; x += 13) { // faroles y autos de la costanera
-      const y = orilla(x) - 4;
-      caja(g, "#5a5f66", x, y - 3, 1, 3);
-      luces.push([x, y - 4, 1]);
-      if (azar(x) > 0.75) { caja(g, elegir(TECHOS, x + 2), x + 4, y - 1, 3, 1); caja(g, "#33405a", x + 5, y - 2, 1, 1); }
-    }
-    muelle(g, xLugar(LUGARES.muelle), hz + LUGARES.muelle.dy);
-    for (let i = 0; i < 4; i++) { // flamencos en la orilla
-      const x = Math.round(W * 0.83 + i * 4 + azar(i) * 2), y = orilla(x) + 3;
-      caja(g, "#f08fa0", x, y - 2, 2, 1);
-      caja(g, "#f5b3bd", x + (i % 2 ? 2 : -1), y - 3, 1, 1);
-      caja(g, "#b56472", x, y - 1, 1, 1);
+    };
+    for (const [tipo, ...lista] of MAPA.parques) rellenar(partido([...puntos(lista), lista.slice(0, 2)]), (y, a, b) => {
+      for (let x = a; x < b; x++) pinta(verde, tipo ? "#5e9457" : azar(x * 5 + y * 3) > 0.7 ? "#94ad68" : "#7f9a58", x, y, 1, 1);
+    });
+    const fondoDe = (y) => Math.abs(filaEn(y - 10) - filaEn(y + 10)) / 20; // filas por metro
+    for (const [nivel, ancho, borde, color] of [[0, 5, null, "#a3936a"], [1, 11, "#c4bda9", "#a5a196"], [2, 17, "#d0c9b6", "#84827f"]]) {
+      const trazos = MAPA.calles.filter(([tipo]) => tipo === nivel).map(([, ...lista]) => puntos(lista));
+      for (const extra of borde ? [8, 0] : [0]) for (const pts of trazos) recorrer(pts, 3, (x, y, ux, uy) => {
+        if (y < 160) return;
+        const [px, py] = proyectar(x, y), w = Math.max(1, Math.round((ancho + extra) * escalaEn(y))), h = Math.max(1, Math.round((ancho + extra) * fondoDe(y)));
+        pinta(Math.abs(uy) > Math.abs(ux) ? via : null, extra ? borde : color, px, py, w, h);
+      });
     }
 
-    // Cerro del mirador: pasto seco, farol, escultura y baranda roja
+    // Plaza de Armas: diagonales, árboles y monumento
+    const [ax, ay] = proyectar(521, 1601).map(Math.round);
+    for (let k = -10; k <= 10; k++) for (const signo of [-1, 1]) caja(g, "#d8d0ba", ax + k, ay + signo * k * 0.4, 1, 1);
+    for (let k = 0; k < 10; k++) cipres(g, ax - 10 + k * 2.3, ay - 3 + (k % 2) * 7, 5);
+    caja(g, "#e9e4d4", ax, ay - 5, 2, 5);
+    return { via, verde };
+  }
+
+  // La costanera: rocas, pasto, paseo de hormigón, ciclovía, faroles y escaños, siguiendo la orilla real
+  function dibujarCostanera(g, cosas) {
+    const costa = puntos(MAPA.costa), desde = costa.findIndex(([x]) => x > -160), hasta = costa.findIndex(([x, y], i) => i > desde && y < 230);
+    const orilla = [], eje = [];
+    recorrer(costa.slice(desde, hasta + 1), 4, (x, y) => orilla.push([x, y]));
+    for (let i = 0; i < orilla.length; i++) { // promedio móvil: sin esto el paseo haría picos en las esquinas
+      const v = orilla.slice(Math.max(0, i - 22), i + 23), n = v.length;
+      eje.push([v.reduce((a, p) => a + p[0], 0) / n, v.reduce((a, p) => a + p[1], 0) / n]);
+    }
+    const seguir = (linea, f) => linea.forEach(([x, y], i) => {
+      const [x0, y0] = linea[Math.max(0, i - 3)], [x1, y1] = linea[Math.min(linea.length - 1, i + 3)], l = Math.hypot(x1 - x0, y1 - y0) || 1;
+      f((dentro) => proyectar(x - (y1 - y0) / l * dentro, y + (x1 - x0) / l * dentro), i, y);
+    });
+    const marca = (f) => seguir(eje, f);
+    const cada = (paso, inicio, dentro, f) => { // coloca algo cada cierta cantidad de píxeles
+      let previo = null, suma = inicio;
+      marca((en2, i) => {
+        const p = en2(dentro);
+        if (previo) suma += Math.hypot(p[0] - previo[0], (p[1] - previo[1]) * 1.6);
+        previo = p;
+        if (suma >= paso && p[0] < W && p[1] < loma() - 1) { suma -= paso; f(...p.map(Math.round), i); }
+      });
+    };
+    marca((en2, i, y) => { for (let m = 6; m < 92; m += 4) { const [px, py] = en2(m), q = azar(i * 7 + m); if (!hayAgua(px, py)) caja(g, q > 0.8 ? "#a97b4b" : q > 0.5 ? "#8f8f52" : q > 0.25 ? "#7f8a4b" : "#9c8a50", px, py, 2, 1); } });
+    seguir(orilla, (en2, i) => { // playa y enrocado
+      const [ax, ay] = en2(-4), [bx, by] = en2(3);
+      caja(g, i % 3 ? "#8b7a5c" : "#a39067", ax, ay, 2, 1);
+      if (i % 2) caja(g, ["#8f8d88", "#b9b6ae", "#6c6a66"][Math.floor(azar(i) * 3)], bx, by, 2, azar(i + 3) > 0.5 ? 2 : 1);
+      if (azar(i + 5) > 0.7) caja(g, "#d0cdc5", bx, by, 1, 1);
+    });
+    paseo = [];
+    marca((en2, i) => { const [x, y] = en2(44); caja(g, "#aaa497", x - 1, y, 4, 3); });
+    marca((en2, i) => { const [x, y] = en2(44); caja(g, i % 5 ? "#dad5c8" : "#bfb9ab", x - 1, y, 4, 2); paseo.push([Math.round(x), Math.round(y)]); });
+    marca((en2, i, y) => { if (y < 960) { const [x, py] = en2(68); caja(g, "#b5574a", x, py, 2, 1); if (i % 6 === 0) caja(g, "#f1ece0", x, py, 1, 1); } }); // ciclovía
+    const monumentos = ["letras", "cisne"].map((id) => [xLugar(LUGARES[id]), LUGARES[id].ancho / 2 + 2]);
+    const despejado = (x) => !monumentos.some(([mx, m]) => Math.abs(x - mx) < m);
+    cada(30, 12, 54, (x, y) => { // farol doble
+      if (!despejado(x)) return;
+      cosas.push([y, () => { const d = en(g, x, y); d("#2f343a", 0, -9, 1, 9); d("#2f343a", -2, -9, 5, 1); d("#f4f1e2", -2, -8, 1, 1); d("#f4f1e2", 2, -8, 1, 1); luces.push([x - 2, y - 8, 1, 1], [x + 2, y - 8, 1, 1]); }]);
+    });
+    cada(30, 27, 57, (x, y) => { // escaño
+      if (!despejado(x)) return;
+      cosas.push([y, () => { const d = en(g, x, y); d("#9a5140", -2, -2, 5, 1); d("#7a3f32", -2, -1, 5, 1); d("#4a4038", -2, 0, 1, 1); d("#4a4038", 2, 0, 1, 1); }]);
+    });
+    cada(13, 5, 82, (x, y, i) => { // arbustos
+      if (!despejado(x)) return;
+      cosas.push([y, () => { const d = en(g, x, y); d("#3f6b48", -2, -2, 4, 2); d("#54804f", -1, -3, 3, 1); if (azar(i + 2) > 0.5) d("#c8503f", 0, -2, 1, 1); }]);
+    });
+    for (const [f, x, y] of [[gradas, -60, 1135], [juegos, 112, 1135]]) {
+      const [px, py] = proyectar(x, y).map(Math.round);
+      if (px > 12) cosas.push([py, () => f(g, px, py)]);
+    }
+  }
+
+  function dibujarPueblo(g) {
+    const { via, verde } = dibujarTerreno(g), hz = horizonte(), cosas = []; // [base, función]: se dibuja de atrás hacia adelante
+    const sitios = Object.values(LUGARES).filter((l) => l.ancho && seVe(l)).map((l) => [xLugar(l) - l.ancho / 2 - 1, xLugar(l) + l.ancho / 2 + 1, yLugar(l)]);
+    const tapa = (x, y, w) => sitios.some(([a, b, base]) => x < b && x + w > a && y > base - 8 && y < base + 9); // nada delante de los lugares
+    const puestas = [];
+    const libre = (x, y, w) => !puestas.some(([a, b, v]) => Math.abs(y - b) < 3 && x < a + v && x + w > a);
+
+    for (const [x, y, ancho, fondo] of MAPA.edificios) { // escuelas, hospital, regimiento…
+      const [px, py] = proyectar(x, y).map(Math.round), w = Math.max(6, Math.round(ancho * escalaEn(y))), x0 = px - Math.round(w / 2);
+      if (y < 1000 || y > 2300 || x0 + w < 0 || x0 > W || hayAgua(px, py) || tapa(x0, py, w) || !libre(x0, py, w)) continue;
+      puestas.push([x0, py, w]);
+      const techo = elegir(TECHOS, x + y), ht = Math.max(2, Math.min(7, Math.round(py - filaEn(y + fondo))));
+      cosas.push([py, () => {
+        const d = en(g, x0, py);
+        d(SOMBRA, 0, 0, w + 1, 1);
+        d("#e9e4d6", 0, -3, w, 3);
+        d(rgb(techo), 0, -3 - ht, w, ht);
+        d(rgb(mezcla(techo, [20, 20, 45], 0.25)), 0, -3 - Math.floor(ht / 2), w, Math.floor(ht / 2));
+        d(rgb(mezcla(techo, [255, 255, 255], 0.3)), 0, -3 - ht, w, 1);
+        for (let k = 1; k < w - 1; k += 2) { d("#3f506a", k, -2, 1, 1); if (azar(x + k) > 0.5) luces.push([x0 + k, py - 2, 1, 1]); }
+      }]);
+    }
+    for (const [tipo, ...lista] of MAPA.calles) if (tipo) recorrer(puntos(lista), 31, (x, y, ux, uy) => { // casas a ambos lados de cada calle
+      if (Math.abs(uy) > Math.abs(ux) && !(x > 755 && y < 1000)) return;
+      for (const lado of [-1, 1]) {
+        const cx = x - uy * lado * 18, cy = y + Math.abs(ux) * (lado > 0 ? 13 : -33), n = Math.round(cx * 0.7) + Math.round(cy) * 0.37;
+        const [px, py] = proyectar(cx, cy).map(Math.round), w = Math.max(5, Math.round((25 + azar(n) * 7) * escalaEn(cy))), x0 = px - Math.round(w / 2);
+        if (cy > 2450 || cy < 330 || cy < 1235 && x < 700 || x0 + w < 0 || x0 > W || py < hz + 3) continue;
+        let mal = tapa(x0, py, w) || !libre(x0, py, w);
+        for (let k = 0; k < w && !mal; k++) { const i = py * W + x0 + k; mal = via[i] || verde[i] || agua[i]; }
+        if (mal || azar(n + 4) > (x < -260 ? 0.5 : 0.94)) continue;
+        puestas.push([x0, py, w]);
+        const q = azar(n + 2);
+        cosas.push([py, () => (q < 0.07 ? cipres(g, px, py, 7 + Math.round(azar(n) * 3)) : q < 0.1 ? copa(g, px, py, n) : casa(g, x0, py, w, n))]);
+      }
+      if (y > 450 && azar(x + y) > 0.55) { const [px, py] = proyectar(x, y).map(Math.round); luces.push([px, py, 1, 1]); } // alumbrado
+    });
+    for (const [tipo, ...lista] of MAPA.calles) if (tipo === 2) recorrer(puntos(lista), 46, (x, y) => { // autos
+      const [px, py] = proyectar(x, y).map(Math.round);
+      if (azar(x * 3 + y) < 0.72 || y > 2200 || tapa(px, py, 4) || hayAgua(px, py)) return;
+      cosas.push([py, () => { const d = en(g, px, py), color = rgb(elegir([[200, 72, 60], [240, 240, 236], [70, 120, 180], [60, 64, 72], [220, 180, 80]], x)); d(color, -2, -1, 4, 2); d("#2b3440", -1, -1, 2, 1); }]);
+    });
+
+    const ex = Math.round(W * 0.6), e = en(g, ex, cresta(ex)); // estanque de agua en lo alto
+    e("#f2f3ef", 0, -10, 6, 11);
+    e("#dfe2df", 0, -5, 4, 1);
+    e("#c3c9c9", 4, -10, 2, 11);
+    e("#9aa3a5", 0, -10, 6, 1);
+    for (let i = 0; i < 9; i++) { // ovejas en la pampa
+      const d = en(g, Math.round(W * (0.9 + azar(i + 3) * 0.09)), hz + filaBorde() + Math.round(azar(i + 30) * 24));
+      d("#f1eddf", 0, 0, 3, 2);
+      d("#4a4038", -1, 0, 1, 1);
+    }
+    dibujarCostanera(g, cosas);
+    const dibujos = { muelle, plaza: plazaSelknam, nueva: iglesiaNueva, sales: iglesiaSales, letras, cisne: cisneMonumento, croata: parqueCroata, planta };
+    for (const [id, f] of Object.entries(dibujos)) { const l = LUGARES[id]; if (seVe(l)) cosas.push([yLugar(l), () => f(g, xLugar(l), yLugar(l))]); }
+    cosas.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
+
+    orillas = [];
+    for (let x = 0; x < W; x++) for (let y = hz + 4; y < loma(); y++) if (agua[y * W + x] && !agua[(y - 1) * W + x]) orillas.push([x, y]);
+  }
+
+  function dibujarMirador(g) {
     const p = piso(), k = loma(), chico = angosta();
     for (let x = 0; x < W; x++) {
-      const a = k + Math.round(1.2 * Math.sin(x / 29) + 0.8 * Math.sin(x / 11));
+      const a = k + Math.round(1.8 * Math.sin(x / 37) + 1.1 * Math.sin(x / 13));
       caja(g, "#8f8253", x, a, 1, H - a);
-      caja(g, "#a89a66", x, a, 1, 1);
-      for (let y = a + 1; y < p; y++) { const q = azar(x * 7.3 + y * 31); if (q > 0.72) caja(g, q > 0.9 ? "#6f7346" : q > 0.82 ? "#b3a46c" : "#7d7048", x, y, 1, 1); }
+      for (let y = a + 1; y < p; y++) { const q = azar(x * 7.3 + y * 31); if (q > 0.68) caja(g, q > 0.92 ? "#6f7346" : q > 0.82 ? "#b3a46c" : q > 0.74 ? "#7d7048" : "#9d9060", x, y, 1, 1); }
+      caja(g, "#b7a972", x, a, 1, 1);
     }
-    farol(g, Math.round(W * 0.66), p - 2, chico ? 38 : 46);
-    const alto = chico ? 13 : 15;
-    for (let y = p - 4; y < p; y++) caja(g, y % 2 ? "#93372b" : "#7a2b23", 0, y, W, 1); // tablas
-    for (let x = 3; x < W; x += 8) {
-      caja(g, "#b23f2e", x, p - alto, 1, alto - 2);
-      caja(g, "#7a2820", x + 1, p - alto, 1, alto - 2);
+    for (let i = 0; i < W / 45; i++) calafate(g, Math.round(i * 45 + azar(i + 11) * 30), k + 8 + Math.round(azar(i + 70) * 7), i * 3);
+    pasarela(g, Math.round(W * (chico ? 0.5 : 0.7)), Math.round(W * (chico ? 0.84 : 0.88)), k + 10);
+    farol(g, Math.round(W * (chico ? 0.55 : 0.4)), p - 3, Math.max(34, p - horizonte() - filaBorde() - 24));
+
+    const alto = chico ? 19 : 23; // piso de tablas y baranda
+    for (let y = p - 7; y < p; y++) caja(g, (p - y) % 3 ? "#93372b" : "#6d241c", 0, y, W, 1);
+    for (let i = 0; i < W / 6; i++) caja(g, "#a9493a", azar(i) * W, p - 1 - Math.floor(azar(i + 40) * 6), 3 + azar(i + 9) * 7, 1);
+    for (let x = 4; x < W; x += 12) {
+      caja(g, "#c24a37", x, p - alto, 1, alto - 3);
+      caja(g, "#a83a2b", x + 1, p - alto, 1, alto - 3);
+      caja(g, "#701f18", x + 2, p - alto, 1, alto - 3);
     }
-    caja(g, "#c9503b", 0, p - alto - 1, W, 1);
-    caja(g, "#a3382a", 0, p - alto, W, 1);
+    caja(g, "#d9624b", 0, p - alto - 2, W, 1);
+    caja(g, "#b23f2e", 0, p - alto - 1, W, 2);
     caja(g, "#6f231d", 0, p - alto + 1, W, 1);
-    if (!chico) panel(g, xEscultura() + 16, p);
-    escultura(g, xEscultura(), p);
+    if (!chico) panel(g, xEscultura() + 22, p - 1);
+    escultura(g, xEscultura(), p - 1);
     poste(g, Math.round(W * (chico ? 0.86 : 0.9)), p - 1);
   }
 
-  // ── Cielo con tramado y bahía (solo se rehace si cambia la luz) ──
-  let fondo, tenida, clave = "", sitioNubes = [];
+  function construir() {
+    ciudad = lienzoNuevo();
+    luces = []; humos = [];
+    dibujarPueblo(ciudad);
+    dibujarMirador(ciudad);
+  }
 
-  function pintarFondo(s, [arriba, medio, hor, luz]) {
-    const g = fondo = lienzoNuevo(), hz = horizonte(), corte = hz - 40;
-    const img = g.createImageData(W, hz);
-    const tonos = [];
+  // ── Cielo con tramado y bahía (solo se rehace si cambia la luz) ──
+  let fondo, tenida, clave = "", nubes = []; // nubes: [x, base, dibujo, opacidad, velocidad]
+
+  // Cada nube es un dibujo propio: varios bultos sobre una base plana, más clara arriba
+  function nube(w, n, luz, sombra) {
+    const h = Math.round(w * 0.2) + 4, g = lienzoNuevo(w, h);
+    const bultos = Array.from({ length: 3 + Math.floor(w / 14) }, (_, i) => [w * (0.15 + 0.7 * azar(n + i * 3)), w * (0.1 + 0.1 * azar(n + i * 5)), h * (0.45 + 0.55 * azar(n + i * 7))]);
+    const brillo = rgb(mezcla(luz, [255, 255, 255], 0.2)), claro = rgb(luz), oscuro = rgb(mezcla(sombra, luz, 0.4));
+    for (let x = 0; x < w; x++) {
+      let y = 0;
+      for (const [bx, br, bh] of bultos) { const q = Math.abs(x - bx) / br; y = Math.max(y, q < 1 ? Math.max(2, bh * Math.sqrt(1 - q * q)) : q < 1.3 ? 2 - (q > 1.15) : 0); }
+      y = Math.round(y);
+      for (let j = 0; j < y; j++) caja(g, j === y - 1 ? brillo : j / h + trama(x, j) * 0.3 > 0.4 ? claro : oscuro, x, h - 1 - j, 1, 1);
+    }
+    return g.canvas;
+  }
+
+  function pintarCielo(g, s, [arriba, medio, hor]) {
+    const hz = horizonte(), corte = hz - 56, img = g.createImageData(W, hz), tonos = [];
     for (let i = 0; i <= 8; i++) tonos.push(mezcla(arriba, medio, i / 8));
     for (let i = 1; i <= 7; i++) tonos.push(mezcla(medio, hor, i / 7));
-    for (let y = 0; y < hz; y++) {
+    for (let y = 0, k = 0; y < hz; y++) {
       const v = y < corte ? (y / corte) * 8 : 8 + ((y - corte) / (hz - corte)) * 7;
       for (let x = 0; x < W; x++) {
-        const col = tonos[Math.min(15, Math.floor(v + (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16))];
-        img.data.set([col[0], col[1], col[2], 255], (y * W + x) * 4);
+        const col = tonos[Math.min(15, Math.floor(v + trama(x, y) + 0.03))];
+        img.data[k++] = col[0]; img.data[k++] = col[1]; img.data[k++] = col[2]; img.data[k++] = 255;
       }
     }
     g.putImageData(img, 0, 0);
 
-    const noche = Math.max(0, Math.min(1, (-s.altura - 5) / 9)) * (1 - nubosidad() * 0.8);
-    const r = document.querySelector(".resumen").getBoundingClientRect(); // sin estrellas detrás del texto
-    for (let i = 0; i < W / 3 && noche > 0; i++) {
-      const ex = azar(i) * W, ey = azar(i + 300) * (hz - 6);
-      if (ex > r.left / PX - 4 && ex < r.right / PX + 8 && ey < hz - 34) continue;
+    const noche = tope((-s.altura - 5) / 9) * (1 - nubosidad() * 0.8);
+    if (!noche) return;
+    const r = document.querySelector(".texto").getBoundingClientRect(), y0 = (r.top + scrollY) / PX, y1 = (r.bottom + scrollY) / PX;
+    for (let i = 0; i < W / 1.6; i++) {
+      const x = azar(i) * W, y = azar(i + 300) * (hz - 6);
+      if (x > r.left / PX - 4 && x < r.right / PX + 4 && y > y0 - 3 && y < y1 + 3) continue; // sin estrellas detrás del texto
       g.globalAlpha = noche * (0.25 + 0.6 * azar(i + 500));
-      caja(g, "#dfe8ff", ex, ey, 1, 1);
+      caja(g, i % 7 ? "#dfe8ff" : "#ffe3c0", x, y, 1, 1);
+      if (i % 19 === 0) { g.globalAlpha *= 0.45; caja(g, "#dfe8ff", x - 1, y, 3, 1); caja(g, "#dfe8ff", x, y - 1, 1, 3); }
+    }
+    if (W - r.right / PX > 30) { // Cruz del Sur, si hay espacio al lado del texto
+      g.globalAlpha = noche;
+      const d = en(g, Math.round(r.right / PX + 20), Math.round(y0 + 16));
+      for (const [dx, dy, t] of [[0, -11, 2], [1, 13, 2], [-9, 1, 2], [8, -2, 2], [5, 5, 1]]) d("#ffffff", dx, dy, t, t);
     }
     g.globalAlpha = 1;
+  }
 
-    const { luna, sube, x: sx, y: sy } = posicion(s.altura);
-    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
-      const d = Math.hypot(dx, dy);
-      if (sy + dy >= hz) continue;
-      if (luna) { if (d < 5.4 && Math.hypot(dx - 2.5, dy + 1.5) >= 4.4) caja(g, "#eef2ff", sx + dx, sy + dy, 1, 1); }
-      else if (d < 5.4) caja(g, "#fff3c9", sx + dx, sy + dy, 1, 1);
-      else if (d < 10 && BAYER[((dy + 12) % 4) * 4 + ((dx + 12) % 4)] / 16 < (10 - d) / 7) caja(g, "#ffdf9a", sx + dx, sy + dy, 1, 1);
+  function pintarSol(g, { luna, x, y }) {
+    for (let dy = -16; dy <= 16; dy++) for (let dx = -16; dx <= 16; dx++) {
+      const d = Math.hypot(dx, dy), q = trama(dx, dy);
+      if (y + dy >= horizonte()) continue;
+      let color;
+      if (luna) {
+        if (d < 8.4) color = Math.hypot(dx - 4, dy + 2.4) >= 7 && (azar(dx * 3 + dy * 7) > 0.82 ? "#cdd6ee" : "#f1f4ff");
+      } else if (d < 8.4) color = d < 6 ? "#fffbe6" : "#fff0bd";
+      else if (d < 16 && q < (16 - d) / 11) color = d < 11 ? "#ffe29c" : "#ffd27f";
+      if (color) caja(g, color, x + dx, y + dy, 1, 1);
+    }
+  }
+
+  function pintarFondo(s, cols) {
+    const [, medio, hor, luz] = cols, hz = horizonte(), astroPos = posicion(s.altura), { luna, sube, x: sx } = astroPos;
+    const g = fondo = lienzoNuevo();
+    pintarCielo(g, s, cols);
+    pintarSol(g, astroPos);
+    for (const [lejos, desde, base, n] of [[0.6, 0.3, 8, 0], [0.4, 0.5, 5, 40]]) for (let x = Math.round(W * desde); x < W; x++) { // cordón Baquedano, a lo lejos
+      const alto = Math.round(Math.min(1, (x / W - desde) * 4) * (base + base * 0.35 * Math.sin((x + n) / 27) + 1.4 * Math.sin((x + n) / 9)));
+      caja(g, rgb(mezcla(medio, hor, lejos)), x, cresta(x) - alto, 1, alto);
     }
 
-    for (let x = Math.round(W * 0.5); x < W; x++) { // cordón Baquedano, a lo lejos
-      const alto = Math.round(Math.min(1, (x / W - 0.5) * 5) * (4 + 1.5 * Math.sin(x / 19) + Math.sin(x / 7) * 0.6));
-      caja(g, rgb(mezcla(medio, hor, 0.45)), x, cresta(x) - alto, 1, alto);
-    }
     const mar = mezcla(mezcla(medio, hor, 0.3), [34, 92, 128].map((v, i) => v * luz[i] / 255), 0.55);
-    const agua = hz + 23, fondoAgua = loma() + 3;
-    for (let y = hz; y < fondoAgua; y++) caja(g, rgb(mezcla(mezcla(mar, hor, 0.4), mar, Math.max(0, Math.min(1, (y - agua) / 16)))), 0, y, W, 1);
+    const fondoAgua = loma() + 6, desde = (orillas.find(([x, y]) => x === Math.max(0, Math.min(W - 1, sx)) && y > hz + 8) ?? [0, hz + filaBorde()])[1];
+    for (let y = hz; y < fondoAgua; y++) caja(g, rgb(mezcla(mezcla(mar, hor, 0.4), mar, tope((y - hz - 30) / (filas() - 30)))), 0, y, W, 1);
+    const costa = rgb(mezcla(mar, [70, 62, 44].map((v, i) => v * luz[i] / 255), 0.35)); // la costa se refleja en el agua
+    for (const [x, y] of orillas) for (let j = 0; j < 7; j++) if (trama(x, j) < (7 - j) / 8) caja(g, costa, x, y + j, 1, 1);
+
     // El reflejo crece desde la otra orilla a medida que el sol baja, y se apaga cuando se esconde
-    const tope = (v) => Math.max(0, Math.min(1, v));
-    const bajo = luna ? 0.65 : tope((45 - s.altura) / 42);
-    const fuerza = bajo * bajo * (3 - 2 * bajo) * tope((sube + 3) / (luna ? 14 : 5));
-    for (let y = agua; y < fondoAgua; y++) {
-      const fila = y - agua, a = 2 + fila * 0.35;
-      g.globalAlpha = 0.75 * fuerza * tope((fuerza * 32 - fila) / 8);
-      for (let i = 0; i < 4; i++) caja(g, luna ? "#c8d4f0" : "#ffe0a0", sx + (azar(y * 9 + i) - 0.5) * a * 2, y, 2, 1);
+    const cae = luna ? 0.65 : tope((45 - s.altura) / 42);
+    const fuerza = cae * cae * (3 - 2 * cae) * tope((sube + 7) / (luna ? 26 : 10));
+    for (let y = desde; y < fondoAgua; y++) {
+      const fila = y - desde, a = 3 + fila * 0.28;
+      g.globalAlpha = 0.75 * fuerza * tope((fuerza * 80 - fila) / 16);
+      for (let i = 0; i < 5; i++) caja(g, luna ? "#c8d4f0" : "#ffe0a0", sx + (azar(y * 9 + i) - 0.5) * a * 2, y, 2 + azar(y + i) * 3, 1);
+    }
+
+    const prendidas = tope((3 - s.altura) / 8);
+    for (const [x, y] of orillas) if (x % 9 === 0) for (let j = 0; j < 10; j++) if (azar(x + j * 3) > 0.35) { // los faroles también se reflejan
+      g.globalAlpha = prendidas * 0.5 * (1 - j / 10);
+      caja(g, "#ffd27a", x + (azar(x + j) - 0.5) * 3, y + 2 + j, 2, 1);
     }
     g.globalAlpha = 1;
 
@@ -443,76 +857,89 @@ const Escena = (() => {
     tenida.globalCompositeOperation = "destination-in";
     tenida.drawImage(ciudad.canvas, 0, 0);
     tenida.globalCompositeOperation = "source-over";
+    luces.forEach(([x, y, w, h], i) => { if (azar(i + 33) < prendidas) caja(tenida, i % 5 ? "#ffd27a" : "#fff0c4", x, y, w, h); });
 
-    const prendidas = Math.max(0, Math.min(1, (3 - s.altura) / 8));
-    luces.forEach(([x, y, l], i) => { if (azar(i + 33) < prendidas) caja(tenida, i % 5 ? "#ffd27a" : "#fff0c4", x, y, l, l); });
-
-    sitioNubes = [];
-    for (let i = 0; i < nubosidad() * W / 26; i++) sitioNubes.push([azar(i + 700) * (W + 60), hz - 13 - azar(i + 740) * 20, 14 + azar(i + 780) * 24]);
+    const tono = mezcla(hor, luz, 0.3), sombra = mezcla(tono, medio, 0.4);
+    nubes = [];
+    const poner = (n, w, base, opacidad, paso) => nubes.push([azar(n + 700) * (W + 160), Math.round(base), nube(Math.round(w), n * 13.7, tono, sombra), opacidad, paso]);
+    for (let i = 0; i < 2 + nubosidad() * W / 70; i++) poner(i + 400, 60 + azar(i + 810) * 90, 24 + azar(i + 840) * Math.max(10, hz - 100), 0.12, 0.6); // altas y tenues, detrás del texto
+    for (let i = 0; i < 1 + nubosidad() * W / 38; i++) poner(i, 24 + azar(i + 780) * 44, hz - 13 - azar(i + 740) * 18, 0.8, 1);
   }
 
   // ── Lo que se mueve ──
-  function barco(x, y, largo, casco, luz, noche) {
-    const l = (h) => rgb(hex(h).map((v, i) => v * luz[i] / 255));
-    caja(c, l(casco), x, y - 2, largo, 2);
-    caja(c, l(casco), x - 1, y - 3, 2, 1);
-    caja(c, l(casco), x + largo - 1, y - 3, 2, 1);
-    caja(c, l("#f1eee4"), x + largo * 0.15, y - 5, largo * 0.3, 3);
-    caja(c, l("#d9a441"), x + largo * 0.25, y - 7, 1, 2);
-    if (noche) { caja(c, "#ffd27a", x + largo * 0.2, y - 4, 1, 1); caja(c, "#ffd27a", x + largo * 0.36, y - 4, 1, 1); }
-  }
-
   function dibujar(ms) {
     if (!W) return;
     const s = sol(), cols = colores(s), luz = cols[3], noche = s.altura < 0;
-    const t = ms / 1000, f = Math.min(viento() / 60, 1), hz = horizonte();
+    const t = ms / 1000, f = Math.min(viento() / 60, 1), hz = horizonte(), b0 = hz + filaBorde(), aguas = loma() - b0;
+    const tinte = (h) => rgb(hex(h).map((v, i) => v * luz[i] / 255));
     const nueva = `${W},${H},${minuto()},${nubosidad()}`;
     if (nueva !== clave) { pintarFondo(s, cols); clave = nueva; }
     c.drawImage(fondo.canvas, 0, 0);
 
-    const nube = mezcla(cols[2], luz, 0.3);
-    c.globalAlpha = 0.75;
-    sitioNubes.forEach(([x, y, w]) => {
-      const nx = (x + t * (0.3 + f * 2)) % (W + 60) - 50;
-      caja(c, rgb(mezcla(nube, cols[1], 0.25)), nx, y + 2, w, 2);
-      caja(c, rgb(nube), nx + w * 0.12, y, w * 0.6, 2);
-      caja(c, rgb(nube), nx + w * 0.28, y - 1, w * 0.28, 1);
-    });
-    c.globalAlpha = 0.3 + f * 0.3;
-    for (let i = 0; i < W / 7; i++) if (Math.sin(t * (0.8 + f * 2) + i * 2.4) > 0.1) {
-      caja(c, rgb(mezcla(cols[2], [255, 255, 255], 0.3)), azar(i + 40) * W, hz + 28 + azar(i + 80) * 22, 2 + azar(i) * 3, 1);
+    for (const [x, base, dibujo, opacidad, paso] of nubes) {
+      c.globalAlpha = opacidad;
+      c.drawImage(dibujo, Math.round((x + t * (0.3 + f * 2) * paso) % (W + 160) - 155), base - dibujo.height);
     }
-    for (let k = 0; k < 4; k++) { // oleaje que llega a la playa de la derecha
-      const v = (t * 0.08 + k / 4) % 1;
-      c.globalAlpha = Math.sin(v * Math.PI) * 0.6;
-      for (let x = Math.round(W * (0.66 + 0.05 * azar(k))); x < W; x++) if (azar(x + k * 90) > 0.2) caja(c, rgb(mezcla(luz, cols[2], 0.35)), x, orilla(x) + 1 + (1 - v) * 10, 1, 1);
+    if (s.altura > -2) for (let i = 0; i < 7; i++) { // gaviotas
+      const x = (azar(i + 5) * W + t * (3 + azar(i) * 3)) % (W + 20) - 10, y = hz - 14 - azar(i + 15) * 34 + Math.sin(t * 0.7 + i) * 3;
+      const ala = Math.round(Math.sin(t * 5 + i * 2)), d = en(c, Math.round(x), Math.round(y));
+      c.globalAlpha = 0.85;
+      d(tinte("#f4f6f6"), 0, 0, 2, 1);
+      d(tinte("#f4f6f6"), -2, -ala, 2, 1);
+      d(tinte("#f4f6f6"), 2, -ala, 2, 1);
+      d(tinte("#4a5560"), -3, -ala * 2, 1, 1);
+      d(tinte("#4a5560"), 4, -ala * 2, 1, 1);
+    }
+
+    c.globalAlpha = 0.3 + f * 0.3;
+    const brillo = rgb(mezcla(cols[2], [255, 255, 255], 0.3)), espuma = rgb(mezcla(luz, cols[2], 0.35));
+    for (let i = 0; i < W * filas() / 260; i++) if (Math.sin(t * (0.8 + f * 2) + i * 2.4) > 0.1) {
+      caja(c, brillo, azar(i + 40) * W, hz + 22 + azar(i + 80) * (filas() - 20), 2 + azar(i + 80) * 5 + azar(i) * 2, 1);
+    }
+    for (let k = 0; k < 3; k++) { // oleaje que llega a la costanera
+      const v = (t * 0.09 + k / 3) % 1;
+      c.globalAlpha = Math.sin(v * Math.PI) * 0.55;
+      for (const [x, y] of orillas) if (x > W * 0.2 && azar(x + k * 90) > 0.3) caja(c, espuma, x, y + 1 + (1 - v) * 9 + Math.sin(x / 11 + k) * 1.2, 1, 1);
     }
     c.globalAlpha = 1;
 
-    barco(W * (0.42 + 0.12 * Math.sin(t / 45)), hz + 41, 15, "#c2493d", luz, noche);
-    barco(W * 0.6, hz + 35 + Math.sin(t * 0.9 + 2) * 0.6, 9, "#d9772f", luz, noche);
+    const ventana = lancha(c, W * (0.5 + 0.08 * Math.sin(t / 60)), b0 + aguas * 0.72 + Math.sin(t * 1.1) * 0.7, angosta() ? 20 : 28, "#c2493d", tinte);
+    if (noche) caja(c, "#ffd27a", ...ventana);
+    for (let i = 0; i < 5; i++) { // cisnes de cuello negro
+      const d = en(c, Math.round(W * (angosta() ? 0.02 : 0.24) + i * 12 + Math.sin(t / 14 + i) * 4), Math.round(b0 + aguas * 0.35 + (i % 3) * 5 + Math.sin(t + i) * 0.5));
+      d(tinte("#f7f6f0"), 0, -3, 6, 2);
+      d(tinte("#f7f6f0"), 0, -4, 2, 1);
+      d(tinte("#dcdcd6"), 1, -1, 5, 1);
+      d(tinte("#24262c"), 6, -7, 1, 5);
+      d(tinte("#24262c"), 7, -7, 1, 1);
+      d(tinte("#c8402f"), 8, -7, 1, 1);
+    }
     c.drawImage(tenida.canvas, 0, 0);
+    if (paseo.length) for (let i = 0; i < (noche ? 4 : 12); i++) { // gente paseando por la costanera
+      const vuelta = (azar(i + 21) * 2 * paseo.length + t * (0.9 + azar(i) * 0.8)) % (2 * paseo.length - 2);
+      const [x, y] = paseo[Math.floor(vuelta < paseo.length ? vuelta : 2 * paseo.length - 2 - vuelta)], d = en(c, x, y + (i % 2));
+      d(tinte(["#2b3440", "#3a4a66", "#5a4636"][i % 3]), 0, -1, 1, 2);
+      d(tinte(["#d6402f", "#3f7fb5", "#e8c63c", "#f1eee4", "#3f7d5a"][i % 5]), 0, -3, 1, 2);
+      d(tinte("#d9a27a"), 0, -4, 1, 1);
+    }
 
-    humos.forEach(([x, y, n]) => {
-      for (let k = 0; k < 6; k++) {
-        const v = (t * 0.55 + k / 6 + azar(n)) % 1;
-        c.globalAlpha = (1 - v) * 0.5;
-        caja(c, rgb([226, 228, 232].map((q, i) => q * luz[i] / 255)), x + v * (2 + f * 14), y - v * (9 - f * 5), 1 + v, 1 + v);
-      }
-    });
+    const humo = rgb([226, 228, 232].map((q, i) => q * luz[i] / 255));
+    for (const [x, y, n] of humos) for (let k = 0; k < 6; k++) {
+      const v = (t * 0.55 + k / 6 + azar(n)) % 1;
+      c.globalAlpha = (1 - v) * 0.5;
+      caja(c, humo, x + v * (3 + f * 20), y - v * (13 - f * 8), 1 + v * 2, 1 + v * 2);
+    }
     c.globalAlpha = 1;
 
     // Coirones: se inclinan con el viento, detrás de la baranda
-    const pasto = ["#d8bd72", "#c2a55c", "#e6cf8c"].map((h) => rgb(hex(h).map((v, i) => v * luz[i] / 255)));
-    const base = piso() - (angosta() ? 15 : 17);
-    for (let i = 0; i < W / 10; i++) {
-      const x = i * 10 + azar(i + 60) * 8, u = x / W;
-      if (Math.abs(x - xEscultura()) < 13 || u > (angosta() ? 0.82 : 0.885) && u < 0.95) continue;
-      const y = base - azar(i + 90) * (base - loma() - 6), alto = 4 + azar(i + 120) * 3;
-      const viene = f * 4 + Math.sin(t * (1.5 + f * 6) - x / 14) * (0.4 + f * 1.4);
-      for (let b = -2; b <= 2; b++) for (let k = 0; k < alto - Math.abs(b) * 0.7; k++) {
+    const pasto = ["#d8bd72", "#c2a55c", "#e6cf8c"].map(tinte), arriba = loma() + 9, base = piso() - (angosta() ? 22 : 27);
+    for (let i = 0; i < W / 12; i++) {
+      const x = i * 12 + azar(i + 60) * 10, y = base - azar(i + 90) * Math.max(0, base - arriba), alto = 7 + azar(i + 120) * 5;
+      if (Math.abs(x - xEscultura()) < 18 || x / W > (angosta() ? 0.82 : 0.88) && x / W < 0.95) continue;
+      const viene = f * 6 + Math.sin(t * (1.5 + f * 6) - x / 14) * (0.5 + f * 1.8);
+      for (let b = -4; b <= 4; b++) for (let k = 0; k < alto - Math.abs(b) * 0.8; k++) {
         const q = k / alto;
-        caja(c, pasto[(b + 2 + i) % 3], x + b * (0.4 + q * 0.8) + viene * q * q, y - k, 1, 1);
+        caja(c, pasto[(b + 4 + i) % 3], x + b * (0.25 + q * 0.75) + viene * q * q, y - k, 1, 1);
       }
     }
     caja(c, "#0f1519", 0, piso(), W, H - piso()); // abajo se funde con el fondo de la página
@@ -529,8 +956,11 @@ const Escena = (() => {
   function medir() {
     const p = document.querySelector(".portada");
     if (!p) return;
-    const w = Math.ceil(document.documentElement.clientWidth / PX), h = Math.ceil((p.getBoundingClientRect().bottom + scrollY) / PX);
-    if (w === W && h === H) return;
+    const ancho = document.documentElement.clientWidth, px = ancho < 900 ? 2 : 3, abajo = (e) => (e.getBoundingClientRect().bottom + scrollY) / px;
+    const w = Math.ceil(ancho / px), h = Math.ceil(abajo(p));
+    const b = Math.round(Math.max(120, Math.min(190, h - abajo(p.querySelector(".texto")) - 54))); // el sol pasa por debajo del texto
+    if (w === W && h === H && b === bajo && px === PX) return;
+    PX = px; bajo = b; clave = "";
     W = lienzo.width = w;
     H = lienzo.height = h;
     lienzo.style.width = `${w * PX}px`;
@@ -540,7 +970,7 @@ const Escena = (() => {
     dibujar(quieto.matches ? 0 : performance.now());
   }
 
-  // ── Textos y sol arrastrable (se conservan al cambiar de idioma) ──
+  // ── Textos, marcas de los lugares y sol arrastrable (se conservan al cambiar de idioma) ──
   const crear = (tag, props) => Object.assign(document.createElement(tag), props);
   const tiempo = crear("p", { className: "tiempo" });
   const control = crear("div", { className: "control-hora" });
@@ -555,7 +985,8 @@ const Escena = (() => {
   const ayuda = crear("span", {});
   const ahora = crear("button", { type: "button" });
   const fuente = crear("a", { href: "https://open-meteo.com/", className: "fuente" });
-  control.append(ayuda, ahora, fuente);
+  const plano = crear("a", { href: "https://www.openstreetmap.org/copyright", textContent: "© OpenStreetMap" });
+  control.append(ayuda, ahora, fuente, plano);
   ahora.addEventListener("click", () => { mover(null); astro.focus(); });
 
   // El sol está dibujado en el lienzo; este elemento invisible va encima y recibe el arrastre y el teclado
@@ -571,12 +1002,13 @@ const Escena = (() => {
     const p = document.querySelector(".portada");
     if (!W || !p) return;
     const { x, y } = posicion(sol().altura);
-    botones.forEach(([id, b]) => {
-      const l = LUGARES[id], bx = l ? xLugar(l) : xEscultura(), by = l ? horizonte() + l.dy - l.alto : piso() - FIGURA.length - 8;
+    for (const [id, b] of botones) {
+      const l = LUGARES[id], bx = l ? xLugar(l) : xEscultura(), by = l ? yLugar(l) - l.alto : piso() - altoEscultura() - 1;
+      b.hidden = Boolean(l) && !seVe(l);
       b.style.left = `${(bx + 0.5) * PX - p.offsetLeft}px`;
       b.style.top = `${(by - 3) * PX - p.offsetTop}px`;
       b.dataset.lado = bx < W * 0.3 ? "izq" : bx > W * 0.7 ? "der" : ""; // la etiqueta no se sale de la pantalla
-    });
+    }
     astro.style.left = `${(x + 0.5) * PX - p.offsetLeft}px`;
     astro.style.top = `${(Math.min(y, horizonte() - 4) + 0.5) * PX - p.offsetTop}px`;
   }
@@ -602,7 +1034,7 @@ const Escena = (() => {
     const k = estado.clima, m = minuto();
     tiempo.textContent = textos.tiempo(reloj(minutoActual()), k && Math.round(k.temp), k && Math.round(k.viento));
     ayuda.textContent = sol().altura < -2 ? textos.luna : textos.sol;
-    botones.forEach(([id, b]) => { b.firstChild.textContent = textos.lugares[id]; });
+    for (const [id, b] of botones) b.firstChild.textContent = textos.lugares[id];
     ahora.textContent = textos.ahora;
     ahora.hidden = estado.minuto === null;
     fuente.textContent = textos.fuente;

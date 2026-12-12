@@ -10,7 +10,7 @@ const CV = {
     es: "Estudio Analista Programador y desarrollo aplicaciones web con Python, Django y React. Busco mi primera oportunidad como desarrollador: práctica, trainee o junior.",
     en: "I'm studying programming and systems analysis, and I build web applications with Python, Django and React. I'm looking for my first developer role: internship, trainee or junior.",
   },
-  ubicacion: "Punta Arenas, Chile",
+  ubicacion: "Porvenir, Chile",
 
   // Esta página es pública: pon solo lo que quieras que vea cualquiera.
   email: "",      // "nombre@ejemplo.com"

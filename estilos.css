@@ -30,7 +30,7 @@ main:focus { outline: none; }
 #idioma:hover, .boton:hover { border-color: var(--acento); }
 
 #cielo { position: absolute; top: 0; left: 0; z-index: -1; image-rendering: pixelated; }
-.portada { position: relative; padding-block: clamp(2rem, 4vw, 3rem) 28rem; }
+.portada { position: relative; padding-block: 1.5rem 27rem; }
 .portada .boton:not(.principal) { border-color: rgb(255 255 255 / .35); }
 .portada .boton:not(.principal):hover { border-color: var(--acento); }
 h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3.75rem, 11vw, 7.5rem); line-height: .85; text-wrap: balance; }
@@ -49,8 +49,18 @@ h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3
 .marca:is(:hover, :focus) span { opacity: 1; }
 .astro.agarrado { cursor: grabbing; }
 .control-hora button { min-height: 2rem; padding: 0; background: none; border: 0; color: var(--acento); text-decoration: underline; text-underline-offset: .25em; }
+.control-hora a:not(.fuente) { color: var(--suave); }
 .control-hora .fuente { margin-left: auto; color: var(--suave); }
 [hidden] { display: none !important; }
+/* En pantallas anchas el texto va en dos columnas, para dejarle más alto a la escena */
+@media screen and (min-width: 900px) {
+  .portada { padding-block: 1rem clamp(34rem, calc(100svh - 18rem), 50rem); }
+  .texto { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4rem; }
+  .texto h1 { width: min-content; }
+  .texto .profesion { font-size: 1.25rem; }
+  .texto .resumen { margin-top: .5rem; font-size: 1.125rem; }
+  .texto .acciones { margin-top: 1.25rem; }
+}
 .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; margin-top: 2.25rem; }
 .boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; background: none; border: 1px solid var(--linea); border-radius: 6px; color: var(--texto); font-weight: 500; text-decoration: none; }
 .boton.principal { background: var(--acento); border-color: var(--acento); color: var(--fondo); }
