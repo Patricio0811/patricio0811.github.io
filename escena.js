@@ -88,6 +88,8 @@ const Escena = (() => {
   const SOMBRA = "rgba(50,42,30,.35)";
   const horizonte = () => H - bajo;
   const angosta = () => PX === 2;
+  // Texto que queda sobre el cielo: en el teléfono, solo el nombre y la profesión
+  const titular = () => document.querySelector(angosta() ? ".texto > :first-child" : ".texto").getBoundingClientRect();
   const piso = () => H - (angosta() ? 40 : 17); // abajo quedan los textos
   const loma = () => piso() - Math.max(24, Math.round(bajo * 0.2)); // borde del cerro del mirador
   const cresta = (x) => Math.round(horizonte() - 4 - 2.6 * Math.sin(x / 61 + 0.6) - 1.3 * Math.sin(x / 23) - 3 * x / W);
@@ -788,7 +790,7 @@ const Escena = (() => {
 
     const noche = tope((-s.altura - 5) / 9) * (1 - nubosidad() * 0.8);
     if (!noche) return;
-    const r = document.querySelector(".texto").getBoundingClientRect(), y0 = (r.top + scrollY) / PX, y1 = (r.bottom + scrollY) / PX;
+    const r = titular(), y0 = (r.top + scrollY) / PX, y1 = (r.bottom + scrollY) / PX;
     for (let i = 0; i < W / 1.6; i++) {
       const x = azar(i) * W, y = azar(i + 300) * (hz - 6);
       if (x > r.left / PX - 4 && x < r.right / PX + 4 && y > y0 - 3 && y < y1 + 3) continue; // sin estrellas detrás del texto
@@ -956,11 +958,14 @@ const Escena = (() => {
   function medir() {
     const p = document.querySelector(".portada");
     if (!p) return;
-    const ancho = document.documentElement.clientWidth, px = ancho < 900 ? 2 : 3, abajo = (e) => (e.getBoundingClientRect().bottom + scrollY) / px;
-    const w = Math.ceil(ancho / px), h = Math.ceil(abajo(p));
-    const b = Math.round(Math.max(120, Math.min(190, h - abajo(p.querySelector(".texto")) - 54))); // el sol pasa por debajo del texto
-    if (w === W && h === H && b === bajo && px === PX) return;
-    PX = px; bajo = b; clave = "";
+    const ancho = document.documentElement.clientWidth, px = ancho < 900 ? 2 : 3, antes = PX, fila = (y) => (y + scrollY) / px;
+    PX = px;
+    const w = Math.ceil(ancho / px);
+    // En el teléfono la escena termina donde empiezan los controles, no al final de la portada
+    const h = Math.ceil(px === 2 ? fila(control.getBoundingClientRect().top) + 40 : fila(p.getBoundingClientRect().bottom));
+    const b = Math.round(Math.max(120, Math.min(190, h - fila(titular().bottom) - 54))); // el sol pasa por debajo del texto
+    if (w === W && h === H && b === bajo && px === antes) return;
+    bajo = b; clave = "";
     W = lienzo.width = w;
     H = lienzo.height = h;
     lienzo.style.width = `${w * PX}px`;

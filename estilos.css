@@ -61,6 +61,14 @@ h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3
   .texto .resumen { margin-top: .5rem; font-size: 1.125rem; }
   .texto .acciones { margin-top: 1.25rem; }
 }
+/* En el teléfono la escena va justo bajo el nombre y se ve al abrir; el resto del texto queda debajo */
+@media screen and (max-width: 899.98px) {
+  .portada { display: flex; flex-direction: column; padding-block: .5rem 1rem; }
+  .texto { display: contents; }
+  .texto > :last-child { order: 1; }
+  .profesion { margin-top: .75rem; }
+  .control-hora { position: static; margin-top: clamp(17rem, calc(100svh - 17.5rem), 30rem); padding-top: .5rem; }
+}
 .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; margin-top: 2.25rem; }
 .boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; background: none; border: 1px solid var(--linea); border-radius: 6px; color: var(--texto); font-weight: 500; text-decoration: none; }
 .boton.principal { background: var(--acento); border-color: var(--acento); color: var(--fondo); }
