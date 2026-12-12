@@ -33,6 +33,17 @@ const Escena = (() => {
     };
   }
 
+  // El sol cruza la portada de derecha a izquierda (el norte queda a la izquierda): 00:00 en un borde, 24:00 en el otro.
+  // La altura es la real; de noche lo reemplaza la luna, que es solo decorativa.
+  const ORILLA = 12, ULTIMO = 1439;
+  const xDe = (m) => W - ORILLA - (W - ORILLA * 2) * m / ULTIMO;
+  const minutoEn = (x) => Math.round((W - ORILLA - x) / (W - ORILLA * 2) * ULTIMO);
+  function posicion(altura) {
+    const luna = altura < -2;
+    const sube = luna ? Math.min(22, (-altura - 2) * 3 - 3) : altura < 0 ? 3 + altura * 3 : 3 + altura * 0.45;
+    return { luna, x: Math.round(xDe(minuto())), y: Math.round(horizonte() - sube) };
+  }
+
   // ── Utilidades de pixel art ──
   // Todo se dibuja en un lienzo pequeño que el navegador amplía PX veces.
   const mezcla = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -219,13 +230,12 @@ const Escena = (() => {
     }
     g.globalAlpha = 1;
 
-    // El mirador mira al este: el sol sale del estrecho y se va hacia la izquierda (norte)
-    const desvio = s.azimut - 90, sx = Math.round(W * (0.5 + desvio / 150)), sy = Math.round(hz - 3 - s.altura * 0.45);
-    const haySol = Math.abs(desvio) < 80 && s.altura > -3;
-    if (haySol) for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
+    const { luna, x: sx, y: sy } = posicion(s.altura);
+    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) {
       const d = Math.hypot(dx, dy);
       if (sy + dy >= hz) continue;
-      if (d < 5.4) caja(g, "#fff3c9", sx + dx, sy + dy, 1, 1);
+      if (luna) { if (d < 5.4 && Math.hypot(dx - 2.5, dy + 1.5) >= 4.4) caja(g, "#eef2ff", sx + dx, sy + dy, 1, 1); }
+      else if (d < 5.4) caja(g, "#fff3c9", sx + dx, sy + dy, 1, 1);
       else if (d < 10 && BAYER[((dy + 12) % 4) * 4 + ((dx + 12) % 4)] / 16 < (10 - d) / 7) caja(g, "#ffdf9a", sx + dx, sy + dy, 1, 1);
     }
 
@@ -236,9 +246,9 @@ const Escena = (() => {
     }
     const mar = mezcla(mezcla(medio, hor, 0.3), [22, 80, 112].map((v, i) => v * luz[i] / 255), 0.5);
     for (let y = hz; y < costa(); y++) caja(g, rgb(mezcla(mezcla(mar, hor, 0.3), mar, (y - hz) / 10)), 0, y, W, 1);
-    if (haySol && s.altura < 30) for (let y = hz; y < costa(); y++) {
-      const a = 2 + (y - hz) * 0.4;
-      for (let i = 0; i < 4; i++) caja(g, rgb(mezcla(mar, [255, 224, 160], 0.7)), sx + (azar(y * 9 + i) - 0.5) * a * 2, y, 2, 1);
+    if (s.altura < 30) for (let y = hz; y < costa(); y++) {
+      const a = 2 + (y - hz) * 0.4, brillo = luna ? mezcla(mar, [200, 212, 240], 0.45) : mezcla(mar, [255, 224, 160], 0.7);
+      for (let i = 0; i < 4; i++) caja(g, rgb(brillo), sx + (azar(y * 9 + i) - 0.5) * a * 2, y, 2, 1);
     }
 
     // La luz del momento tiñe la ciudad
@@ -345,7 +355,7 @@ const Escena = (() => {
     caja(c, metal, fx, piso - 92, 1, 92);
     caja(c, metal, fx - 1, piso - 93, 3, 1);
     bandera(fx + 1, piso - 91, t, f, luz);
-    letrero(lx, piso, luz);
+    letrero(lx, piso + (chico ? 38 : 30), luz); // asoma desde abajo para no tapar el sol ni la luna
     caja(c, "#0f1519", 0, piso, W, H - piso);
     caja(c, "#0f1519", 0, piso - 8, W, 1);
     for (let x = 4; x < W; x += 12) caja(c, "#0f1519", x, piso - 8, 1, 8);
@@ -354,7 +364,7 @@ const Escena = (() => {
   // 12 cuadros por segundo: se ve más pixel art y gasta menos batería
   let ultimo = 0;
   function ciclo(ms) {
-    if (ms - ultimo > 80 || quieto.matches || !visible) { dibujar(quieto.matches ? 0 : ms); ultimo = ms; }
+    if (ms - ultimo > 80 || agarre !== null || quieto.matches || !visible) { dibujar(quieto.matches ? 0 : ms); ultimo = ms; }
     cuadro = visible && !quieto.matches ? requestAnimationFrame(ciclo) : 0;
   }
   const refrescar = () => { if (!cuadro) cuadro = requestAnimationFrame(ciclo); };
@@ -369,35 +379,68 @@ const Escena = (() => {
     lienzo.style.width = `${w * PX}px`;
     lienzo.style.height = `${h * PX}px`;
     construir();
+    ubicar();
     dibujar(quieto.matches ? 0 : performance.now());
   }
 
-  // ── Textos y control de la hora (se conservan al cambiar de idioma) ──
+  // ── Textos y sol arrastrable (se conservan al cambiar de idioma) ──
   const crear = (tag, props) => Object.assign(document.createElement(tag), props);
   const tiempo = crear("p", { className: "tiempo" });
   const control = crear("div", { className: "control-hora" });
-  const etiqueta = crear("label", { htmlFor: "hora" });
-  const barra = crear("input", { type: "range", id: "hora", min: 0, max: 1439, step: 1 });
-  const salida = crear("output", {});
-  salida.htmlFor = "hora";
+  const ayuda = crear("span", {});
   const ahora = crear("button", { type: "button" });
   const fuente = crear("a", { href: "https://open-meteo.com/", className: "fuente" });
-  control.append(etiqueta, barra, salida, ahora, fuente);
-  barra.addEventListener("input", () => { estado.minuto = Number(barra.value); actualizar(); });
-  ahora.addEventListener("click", () => { estado.minuto = null; actualizar(); barra.focus(); });
+  control.append(ayuda, ahora, fuente);
+  ahora.addEventListener("click", () => { mover(null); astro.focus(); });
+
+  // El sol está dibujado en el lienzo; este elemento invisible va encima y recibe el arrastre y el teclado
+  const astro = crear("div", { className: "astro", tabIndex: 0 });
+  Object.entries({ role: "slider", "aria-valuemin": 0, "aria-valuemax": ULTIMO }).forEach(([k, v]) => astro.setAttribute(k, v));
+  let agarre = null; // distancia entre el puntero y el centro del sol mientras se arrastra
+
+  function mover(m) {
+    estado.minuto = m === null ? null : Math.max(0, Math.min(ULTIMO, m));
+    actualizar();
+  }
+  function ubicar() {
+    const p = document.querySelector(".portada");
+    if (!W || !p) return;
+    const { x, y } = posicion(sol().altura);
+    astro.style.left = `${(x + 0.5) * PX - p.offsetLeft}px`;
+    astro.style.top = `${(Math.min(y, horizonte() - 4) + 0.5) * PX - p.offsetTop}px`;
+  }
+
+  astro.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    agarre = e.pageX / PX - xDe(minuto());
+    astro.setPointerCapture(e.pointerId);
+    astro.classList.add("agarrado");
+  });
+  astro.addEventListener("pointermove", (e) => { if (agarre !== null) mover(minutoEn(e.pageX / PX - agarre)); });
+  astro.addEventListener("lostpointercapture", () => { agarre = null; astro.classList.remove("agarrado"); });
+  // Las flechas siguen al sol en pantalla: hacia la izquierda avanza el día
+  const TECLAS = { ArrowLeft: 10, ArrowUp: 10, ArrowRight: -10, ArrowDown: -10, PageUp: 60, PageDown: -60, Home: -ULTIMO, End: ULTIMO };
+  astro.addEventListener("keydown", (e) => {
+    if (!TECLAS[e.key] || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    mover(minuto() + TECLAS[e.key]);
+  });
 
   function actualizar() {
     if (!textos) return;
     const k = estado.clima, m = minuto();
     tiempo.textContent = textos.tiempo(reloj(minutoActual()), k && Math.round(k.temp), k && Math.round(k.viento));
-    etiqueta.textContent = textos.hora;
+    ayuda.textContent = sol().altura < -2 ? textos.luna : textos.sol;
     ahora.textContent = textos.ahora;
     ahora.hidden = estado.minuto === null;
     fuente.textContent = textos.fuente;
     fuente.hidden = !k;
-    barra.value = m;
-    barra.setAttribute("aria-valuetext", reloj(m));
-    salida.textContent = reloj(m);
+    astro.setAttribute("aria-label", textos.hora);
+    astro.setAttribute("aria-valuenow", m);
+    astro.setAttribute("aria-valuetext", reloj(m));
+    astro.dataset.hora = reloj(m);
+    astro.classList.toggle("movido", estado.minuto !== null);
+    ubicar();
     refrescar();
   }
 
@@ -421,7 +464,7 @@ const Escena = (() => {
   }
 
   return {
-    estado, tiempo, control, iniciar, actualizar,
+    estado, tiempo, control, astro, iniciar, actualizar,
     traducir(t) { textos = t; actualizar(); medir(); },
   };
 })();

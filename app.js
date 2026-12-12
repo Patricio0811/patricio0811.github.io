@@ -1,11 +1,11 @@
 const UI = {
   es: { experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
         pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en",
-        escena: { hora: "Mueve la hora", ahora: "Volver a ahora", fuente: "Datos: Open-Meteo",
+        escena: { hora: "Hora del día", sol: "Arrastra el sol para cambiar la hora", luna: "Arrastra la luna para cambiar la hora", ahora: "Volver a ahora", fuente: "Datos: Open-Meteo",
                   tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
   en: { experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
         pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es",
-        escena: { hora: "Change the time", ahora: "Back to now", fuente: "Data: Open-Meteo",
+        escena: { hora: "Time of day", sol: "Drag the sun to change the time", luna: "Drag the moon to change the time", ahora: "Back to now", fuente: "Data: Open-Meteo",
                   tiempo: (h, t, v) => `It's ${h} here` + (t === null ? "" : `, ${t} °C with ${v} km/h wind`) } },
 };
 
@@ -71,6 +71,7 @@ function pintar() {
         el("button", { type: "button", className: "boton", onclick: () => window.print() }, ui.pdf),
         enlace(CV.linkedin, "LinkedIn"),
         enlace(CV.github, "GitHub")),
+      Escena.astro,
       Escena.control),
     ...SECCIONES.map(([id, tag, className, pieza]) =>
       el("section", { id }, el("h2", {}, ui[id]), el(tag, { className }, ...CV[id].map(pieza)))));
