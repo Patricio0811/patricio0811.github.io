@@ -30,7 +30,7 @@ main:focus { outline: none; }
 #idioma:hover, .boton:hover { border-color: var(--acento); }
 
 #cielo { position: absolute; top: 0; left: 0; z-index: -1; image-rendering: pixelated; }
-.portada { position: relative; padding-block: clamp(2rem, 4vw, 3rem) 25rem; }
+.portada { position: relative; padding-block: clamp(2rem, 4vw, 3rem) 28rem; }
 .portada .boton:not(.principal) { border-color: rgb(255 255 255 / .35); }
 .portada .boton:not(.principal):hover { border-color: var(--acento); }
 h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3.75rem, 11vw, 7.5rem); line-height: .85; text-wrap: balance; }
@@ -39,6 +39,14 @@ h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3
 .ubicacion { margin-top: 1rem; font-weight: 500; }
 .control-hora { position: absolute; inset: auto 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .875rem; font-size: .875rem; color: var(--suave); }
 .astro { position: absolute; width: 3.5rem; height: 3.5rem; margin: -1.75rem 0 0 -1.75rem; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.marca { position: absolute; width: 1.75rem; height: 1.75rem; margin: -.875rem 0 0 -.875rem; padding: 0; background: none; border: 0; }
+.marca::before { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; background: var(--acento); box-shadow: 0 0 0 3px rgb(15 21 25 / .6); }
+.marca:is(:hover, :focus)::before { background: #fff; }
+.marca span { position: absolute; bottom: 100%; left: 50%; translate: -50% 0; width: max-content; max-width: min(16rem, 60vw); padding: .125rem .625rem; border-radius: 4px; background: var(--fondo); color: var(--texto); font-size: .875rem; opacity: 0; pointer-events: none; }
+.marca[data-lado="izq"] span { left: 0; translate: 0 0; }
+.marca[data-lado="der"] span { left: auto; right: 0; translate: 0 0; }
+.marca:is(:hover, :focus) { z-index: 1; }
+.marca:is(:hover, :focus) span { opacity: 1; }
 .astro.agarrado { cursor: grabbing; }
 .control-hora button { min-height: 2rem; padding: 0; background: none; border: 0; color: var(--acento); text-decoration: underline; text-underline-offset: .25em; }
 .control-hora .fuente { margin-left: auto; color: var(--suave); }
@@ -85,7 +93,7 @@ dd { margin: 0; }
   @page { margin: 16mm; }
   :root { color-scheme: light; --fondo: #fff; --linea: #ccc; --texto: #111; --suave: #555; --acento: #8a4b00; }
   body { font-size: 10.5pt; line-height: 1.45; }
-  .barra, .acciones, .saltar, #cielo, .tiempo, .astro, .control-hora { display: none; }
+  .barra, .acciones, .saltar, #cielo, .tiempo, .astro, .marcas, .control-hora { display: none; }
   .solo-papel { display: block; }
   main { max-width: none; padding: 0; }
   .portada { padding: 0 0 6mm; }

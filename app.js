@@ -1,12 +1,16 @@
 const UI = {
   es: { experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
         pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en",
-        escena: { hora: "Hora del día", sol: "Arrastra el sol para cambiar la hora", luna: "Arrastra la luna para cambiar la hora", ahora: "Volver a ahora", fuente: "Datos: Open-Meteo",
-                  tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
+        escena: { hora: "Hora del día", sol: "Arrastra el sol para cambiar la hora", luna: "Arrastra la luna para cambiar la hora", ahora: "Volver a ahora",
+                  lugares: { muelle: "Muelle", plaza: "Plaza Selk'nam", nueva: "Iglesia de la Plaza de Armas", sales: "Iglesia San Francisco de Sales",
+                             croata: "Parque Croata y Monumento a los Inmigrantes", planta: "Planta Nova Austral", escultura: "Escultura selk'nam del Mirador Hain" }, fuente: "Datos: Open-Meteo",
+                  tiempo: (h, t, v) => `En Porvenir son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
   en: { experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
         pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es",
-        escena: { hora: "Time of day", sol: "Drag the sun to change the time", luna: "Drag the moon to change the time", ahora: "Back to now", fuente: "Data: Open-Meteo",
-                  tiempo: (h, t, v) => `It's ${h} here` + (t === null ? "" : `, ${t} °C with ${v} km/h wind`) } },
+        escena: { hora: "Time of day", sol: "Drag the sun to change the time", luna: "Drag the moon to change the time", ahora: "Back to now",
+                  lugares: { muelle: "Pier", plaza: "Selk'nam Square", nueva: "Church on the main square", sales: "San Francisco de Sales Church",
+                             croata: "Croatian Park and Immigrants' Monument", planta: "Nova Austral plant", escultura: "Selk'nam sculpture at Mirador Hain" }, fuente: "Data: Open-Meteo",
+                  tiempo: (h, t, v) => `It's ${h} in Porvenir` + (t === null ? "" : `, ${t} °C with ${v} km/h wind`) } },
 };
 
 // Idioma: ?lang=en en la URL, después el del navegador
@@ -71,6 +75,7 @@ function pintar() {
         el("button", { type: "button", className: "boton", onclick: () => window.print() }, ui.pdf),
         enlace(CV.linkedin, "LinkedIn"),
         enlace(CV.github, "GitHub")),
+      Escena.marcas,
       Escena.astro,
       Escena.control),
     ...SECCIONES.map(([id, tag, className, pieza]) =>
