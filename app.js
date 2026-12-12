@@ -1,13 +1,13 @@
 const UI = {
-  es: { experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
-        pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en",
+  es: { inicio: "Inicio", experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
+        pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en", codigo: "Ver código", demo: "Ver demo",
         escena: { hora: "Hora del día", sol: "Arrastra el sol para cambiar la hora", luna: "Arrastra la luna para cambiar la hora", ahora: "Volver a ahora",
                   lugares: { muelle: "Muelle", plaza: "Plaza Selk'nam", armas: "Plaza de Armas", letras: "Letras de Porvenir", cisne: "Monumento al cisne de cuello negro",
                              nueva: "Iglesia de la Plaza de Armas", sales: "Iglesia San Francisco de Sales",
                              croata: "Parque Croata y Monumento a los Inmigrantes", planta: "Planta Nova Austral", escultura: "Escultura selk'nam del Mirador Hain" }, fuente: "Datos: Open-Meteo",
                   tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
-  en: { experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
-        pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es",
+  en: { inicio: "Home", experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
+        pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es", codigo: "View code", demo: "View demo",
         escena: { hora: "Time of day", sol: "Drag the sun to change the time", luna: "Drag the moon to change the time", ahora: "Back to now",
                   lugares: { muelle: "Pier", plaza: "Selk'nam Square", armas: "Main square", letras: "Porvenir letters", cisne: "Black-necked swan monument",
                              nueva: "Church on the main square", sales: "San Francisco de Sales Church",
@@ -39,17 +39,42 @@ const puesto = (p) =>
 
 const proyecto = (p) =>
   el("li", {},
-    el("h3", {}, p.enlace ? enlace(p.enlace, t(p.nombre)) : t(p.nombre)),
-    el("p", {}, t(p.descripcion)));
+    el("div", {},
+      el("h3", {}, t(p.nombre)),
+      el("p", { className: "tecnologias" }, t(p.tecnologias))),
+    el("div", {},
+      el("p", {}, t(p.descripcion)),
+      p.aporte && el("p", { className: "aporte" }, t(p.aporte)),
+      p.puntos && el("ul", { className: "logros" }, ...p.puntos.map((x) => el("li", {}, t(x)))),
+      (p.demo || p.codigo) && el("p", { className: "enlaces" },
+        ...["demo", "codigo"].map((k) => p[k] && el("a", { href: p[k], ariaLabel: `${UI[idioma][k]}: ${t(p.nombre)}` }, UI[idioma][k])))));
 
 const habilidad = (h) => el("div", {}, el("dt", {}, t(h.grupo)), el("dd", {}, t(h.lista)));
 
 const SECCIONES = [
   ["experiencia", "ol", "hitos", puesto],
   ["proyectos", "ul", "proyectos", proyecto],
-  ["habilidades", "dl", "habilidades", habilidad],
   ["formacion", "ol", "hitos", puesto],
+  ["habilidades", "dl", "habilidades", habilidad],
 ].filter(([id]) => CV[id].length > 0);
+
+// Todas las secciones ocupan el mismo lugar sobre el cielo; el menú elige cuál se ve.
+// Sin id propio, para que un enlace como /#proyectos cambie de sección sin mover la página.
+const panel = (id, ...hijos) => {
+  const s = el("section", { className: `panel panel-${id}` }, ...hijos);
+  s.dataset.seccion = id;
+  return s;
+};
+let activa = "inicio";
+function mostrar() {
+  const pedida = location.hash.slice(1) || "inicio", paneles = [...document.querySelectorAll(".panel")];
+  if (paneles.some((p) => p.dataset.seccion === pedida)) activa = pedida;
+  for (const p of paneles) p.classList.toggle("activo", p.dataset.seccion === activa);
+  for (const a of document.querySelectorAll("#menu a")) {
+    if (a.hash === `#${activa}`) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+}
 
 function pintar() {
   const ui = UI[idioma];
@@ -58,33 +83,36 @@ function pintar() {
   document.getElementById("saltar").textContent = ui.saltar;
 
   const boton = document.getElementById("idioma");
-  boton.textContent = ui.cambiar;
+  boton.textContent = matchMedia("(max-width: 899.98px)").matches ? ui.otro.toUpperCase() : ui.cambiar; // en el teléfono, EN o ES
+  boton.ariaLabel = ui.cambiar;
   boton.lang = ui.otro;
 
   document.getElementById("menu").replaceChildren(
-    ...SECCIONES.map(([id]) => enlace(`#${id}`, ui[id])));
+    ...["inicio", ...SECCIONES.map(([id]) => id)].map((id) => enlace(`#${id}`, ui[id])));
 
   document.getElementById("principal").replaceChildren(
-    el("section", { className: "portada" },
-      el("div", { className: "texto" },
-        el("div", {},
-          el("h1", {}, CV.nombre),
-          el("p", { className: "profesion" }, t(CV.profesion))),
-        el("div", {},
-          el("p", { className: "resumen" }, t(CV.resumen)),
-          el("p", { className: "ubicacion" }, t(CV.ubicacion)),
-          Escena.tiempo,
-          el("p", { className: "solo-papel" }, [CV.email, CV.linkedin, CV.github].filter(Boolean).join("  ·  ")),
-          el("div", { className: "acciones" },
-            CV.email && enlace(`mailto:${CV.email}`, ui.email, "boton principal"),
-            el("button", { type: "button", className: "boton", onclick: () => window.print() }, ui.pdf),
-            enlace(CV.linkedin, "LinkedIn"),
-            enlace(CV.github, "GitHub")))),
+    el("div", { className: "portada" },
+      el("div", { className: "paneles" },
+        panel("inicio",
+          el("div", {},
+            el("h1", {}, CV.nombre),
+            el("p", { className: "profesion" }, t(CV.profesion))),
+          el("div", {},
+            el("p", { className: "resumen" }, t(CV.resumen)),
+            el("p", { className: "ubicacion" }, t(CV.ubicacion)),
+            Escena.tiempo,
+            el("p", { className: "solo-papel" }, [CV.email, CV.linkedin, CV.github].filter(Boolean).join("  ·  ")),
+            el("div", { className: "acciones" },
+              CV.email && enlace(`mailto:${CV.email}`, ui.email, "boton principal"),
+              el("button", { type: "button", className: "boton", onclick: () => window.print() }, ui.pdf),
+              enlace(CV.linkedin, "LinkedIn"),
+              enlace(CV.github, "GitHub")))),
+        ...SECCIONES.map(([id, tag, className, pieza]) =>
+          panel(id, el("h2", {}, ui[id]), el(tag, { className }, ...CV[id].map(pieza))))),
       Escena.marcas,
       Escena.astro,
-      Escena.control),
-    ...SECCIONES.map(([id, tag, className, pieza]) =>
-      el("section", { id }, el("h2", {}, ui[id]), el(tag, { className }, ...CV[id].map(pieza)))));
+      Escena.control));
+  mostrar();
   Escena.traducir(ui.escena);
 }
 
@@ -97,6 +125,13 @@ document.getElementById("idioma").addEventListener("click", () => {
 });
 
 pintar();
+matchMedia("(max-width: 899.98px)").addEventListener("change", pintar);
 Escena.iniciar();
-// Las secciones se crean aquí, así que un enlace como /#proyectos se resuelve a mano
-if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+// popstate cubre tanto el menú como los botones atrás y adelante
+window.addEventListener("popstate", () => {
+  const antes = activa;
+  mostrar();
+  if (activa === antes) return;
+  window.scrollTo(0, 0);
+  Escena.repintar();
+});

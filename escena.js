@@ -11,6 +11,7 @@ const Escena = (() => {
   const lienzo = document.getElementById("cielo");
   const c = lienzo.getContext("2d");
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+  let izq = 0; // ancho de la barra lateral: el dibujo empieza donde ella termina
   let PX = 3, estrecha = false; // PX: tamaño de cada píxel del dibujo, cerca de 2 en pantallas angostas
   let W = 0, H = 0, bajo = 160; // bajo: filas desde el horizonte hasta el final
   let visible = true, cuadro = 0, textos = null;
@@ -88,8 +89,8 @@ const Escena = (() => {
   const SOMBRA = "rgba(50,42,30,.35)";
   const horizonte = () => H - bajo;
   const angosta = () => estrecha;
-  // Texto que queda sobre el cielo: en el teléfono, solo el nombre y la profesión
-  const titular = () => document.querySelector(angosta() ? ".texto > :first-child" : ".texto").getBoundingClientRect();
+  // Texto que queda sobre el cielo: en el teléfono, la sección abierta (de la de inicio, solo el nombre y la profesión)
+  const titular = () => document.querySelector(!angosta() ? ".paneles" : ".panel-inicio.activo > :first-child, .panel.activo:not(.panel-inicio)").getBoundingClientRect();
   const piso = () => H - (angosta() ? 40 : 17); // abajo quedan los textos
   const loma = () => piso() - Math.max(24, Math.round(bajo * 0.2)); // borde del cerro del mirador
   const cresta = (x) => Math.round(horizonte() - 4 - 2.6 * Math.sin(x / 61 + 0.6) - 1.3 * Math.sin(x / 23) - 3 * x / W);
@@ -790,17 +791,19 @@ const Escena = (() => {
 
     const noche = tope((-s.altura - 5) / 9) * (1 - nubosidad() * 0.8);
     if (!noche) return;
-    const r = titular(), y0 = (r.top + scrollY) / PX, y1 = (r.bottom + scrollY) / PX;
+    const textos = [...document.querySelectorAll(".panel.activo :is(h1, h3, p, li, dt, dd, a, button)")].map((e) => e.getBoundingClientRect())
+      .map((r) => [(r.left - izq) / PX - 4, (r.right - izq) / PX + 4, (r.top + scrollY) / PX - 3, (r.bottom + scrollY) / PX + 3]);
     for (let i = 0; i < W / 1.6; i++) {
       const x = azar(i) * W, y = azar(i + 300) * (hz - 6);
-      if (x > r.left / PX - 4 && x < r.right / PX + 4 && y > y0 - 3 && y < y1 + 3) continue; // sin estrellas detrás del texto
+      if (textos.some(([x0, x1, y0, y1]) => x > x0 && x < x1 && y > y0 && y < y1)) continue; // sin estrellas detrás del texto
       g.globalAlpha = noche * (0.25 + 0.6 * azar(i + 500));
       caja(g, i % 7 ? "#dfe8ff" : "#ffe3c0", x, y, 1, 1);
       if (i % 19 === 0) { g.globalAlpha *= 0.45; caja(g, "#dfe8ff", x - 1, y, 3, 1); caja(g, "#dfe8ff", x, y - 1, 1, 3); }
     }
-    if (W - r.right / PX > 30) { // Cruz del Sur, si hay espacio al lado del texto
+    const borde = Math.max(...textos.map((r) => r[1]));
+    if (W - borde > 26) { // Cruz del Sur, si hay espacio al lado del texto
       g.globalAlpha = noche;
-      const d = en(g, Math.round(r.right / PX + 20), Math.round(y0 + 16));
+      const d = en(g, Math.round(borde + 14), 26);
       for (const [dx, dy, t] of [[0, -11, 2], [1, 13, 2], [-9, 1, 2], [8, -2, 2], [5, 5, 1]]) d("#ffffff", dx, dy, t, t);
     }
     g.globalAlpha = 1;
@@ -963,14 +966,17 @@ const Escena = (() => {
     // En el teléfono cada píxel del dibujo ocupa un número entero de píxeles de la pantalla, para que se vea nítido
     const px = estrecha ? Math.max(1, Math.round(2 * dpr)) / dpr : 3, fila = (y) => (y + scrollY) / px;
     PX = px;
-    const w = Math.ceil(ancho / px);
+    const nuevo = estrecha ? 0 : document.querySelector(".barra").offsetWidth, movido = nuevo !== izq;
+    izq = nuevo;
+    const w = Math.ceil((ancho - izq) / px);
     // En el teléfono la escena termina donde empiezan los controles, no al final de la portada
     const h = Math.ceil(estrecha ? fila(control.getBoundingClientRect().top) + 40 : fila(p.getBoundingClientRect().bottom));
     const b = Math.round(Math.max(120, Math.min(estrecha ? 250 : 190, h - fila(titular().bottom) - 54))); // el sol pasa por debajo del texto
-    if (w === W && h === H && b === bajo && px === antes) return;
+    if (w === W && h === H && b === bajo && px === antes && !movido) return;
     bajo = b; clave = "";
     W = lienzo.width = w;
     H = lienzo.height = h;
+    lienzo.style.left = `${izq}px`;
     lienzo.style.width = `${w * PX}px`;
     lienzo.style.height = `${h * PX}px`;
     construir();
@@ -1013,11 +1019,11 @@ const Escena = (() => {
     for (const [id, b] of botones) {
       const l = LUGARES[id], bx = l ? xLugar(l) : xEscultura(), by = l ? yLugar(l) - l.alto : piso() - altoEscultura() - 1;
       b.hidden = Boolean(l) && !seVe(l);
-      b.style.left = `${(bx + 0.5) * PX - p.offsetLeft}px`;
+      b.style.left = `${(bx + 0.5) * PX + izq - p.offsetLeft}px`;
       b.style.top = `${(by - 3) * PX - p.offsetTop}px`;
       b.dataset.lado = bx < W * 0.3 ? "izq" : bx > W * 0.7 ? "der" : ""; // la etiqueta no se sale de la pantalla
     }
-    astro.style.left = `${(x + 0.5) * PX - p.offsetLeft}px`;
+    astro.style.left = `${(x + 0.5) * PX + izq - p.offsetLeft}px`;
     astro.style.top = `${(Math.min(y, horizonte() - 4) + 0.5) * PX - p.offsetTop}px`;
   }
 
@@ -1075,6 +1081,7 @@ const Escena = (() => {
 
   return {
     estado, tiempo, control, astro, marcas, iniciar, actualizar,
+    repintar() { clave = ""; medir(); refrescar(); }, // al cambiar de sección: las estrellas esquivan el texto nuevo
     traducir(t) { textos = t; actualizar(); medir(); },
   };
 })();

@@ -1,48 +1,47 @@
+/* Pixel art también en las letras: Jersey 10 para títulos, Jersey 15 para leer */
 :root {
   color-scheme: dark;
   --fondo: #0f1519;
   --linea: #2b373e;
-  --texto: #e4eaec;
+  --texto: #eef3f4;
   --suave: #9badb5;
   --acento: #ffb454;
   --sans: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", Consolas, monospace;
+  --titulo: "Jersey 10", var(--sans);
+  --lectura: "Jersey 15", var(--sans);
 }
 *, ::before { box-sizing: border-box; }
 * { margin: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
-body { overflow-x: clip; background: var(--fondo); color: var(--texto); font: 1.0625rem/1.6 var(--sans); overflow-wrap: break-word; }
+body { overflow-x: clip; background: var(--fondo); color: var(--texto); font: 1.375rem/1.2 var(--lectura); overflow-wrap: break-word; }
 ul, ol { list-style: none; padding: 0; }
-a { color: var(--acento); text-underline-offset: .25em; text-decoration-thickness: 1px; }
+a { color: var(--acento); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
 main:focus { outline: none; }
-.saltar { position: fixed; top: -5rem; left: 1rem; z-index: 2; padding: .5rem 1rem; background: var(--acento); color: var(--fondo); }
+.saltar { position: fixed; top: -5rem; left: 1rem; z-index: 3; padding: .5rem 1rem; background: var(--acento); color: var(--fondo); }
 .saltar:focus { top: 1rem; }
 .solo-papel { display: none; }
 
-.barra, main { max-width: 64rem; margin-inline: auto; padding-inline: 1.5rem; }
-.barra { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 4rem; font-size: .9375rem; }
-.barra nav { display: flex; gap: 1.75rem; }
-.barra a { color: var(--texto); text-decoration: none; padding-block: .5rem; }
-.barra a:hover { text-decoration: underline; }
-#idioma { margin-left: auto; min-height: 2.75rem; padding: 0 1rem; background: none; border: 1px solid rgb(255 255 255 / .35); border-radius: 6px; }
+main { max-width: 72rem; margin-inline: auto; padding-inline: 1.5rem; }
+.barra a { display: flex; align-items: center; min-height: 2.75rem; color: var(--texto); text-decoration: none; }
+.barra a:hover, .barra a[aria-current] { color: var(--acento); }
+#idioma { min-height: 2.75rem; padding: 0 1rem; background: none; border: 1px solid rgb(255 255 255 / .35); }
 #idioma:hover, .boton:hover { border-color: var(--acento); }
 
 #cielo { position: absolute; top: 0; left: 0; z-index: -1; image-rendering: pixelated; }
-.portada { position: relative; padding-block: 1.5rem 27rem; }
-.portada .boton:not(.principal) { border-color: rgb(255 255 255 / .35); }
-.portada .boton:not(.principal):hover { border-color: var(--acento); }
-h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3.75rem, 11vw, 7.5rem); line-height: .85; text-wrap: balance; }
-.profesion { margin-top: 1rem; font: 400 clamp(1.125rem, 3vw, 1.5rem)/1.4 var(--mono); color: var(--acento); }
-.resumen { max-width: 38rem; margin-top: 2rem; font-size: 1.25rem; }
-.ubicacion { margin-top: 1rem; font-weight: 500; }
-.control-hora { position: absolute; inset: auto 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .875rem; font-size: .875rem; color: var(--suave); }
+.portada { position: relative; }
+h1, h2, h3 { font-family: var(--titulo); font-weight: 400; }
+h1 { font-size: 7.5rem; line-height: .85; }
+h3 { font-size: 2rem; line-height: 1; }
+.profesion { margin-top: 1rem; font-size: 1.75rem; color: var(--acento); }
+.resumen { max-width: 38rem; font-size: 1.5rem; }
+.ubicacion { margin-top: .75rem; }
+.control-hora { position: absolute; inset: auto 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .875rem; font-size: 1.125rem; color: var(--suave); }
 .astro { position: absolute; width: 3.5rem; height: 3.5rem; margin: -1.75rem 0 0 -1.75rem; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .marca { position: absolute; width: 1.75rem; height: 1.75rem; margin: -.875rem 0 0 -.875rem; padding: 0; background: none; border: 0; }
 .marca::before { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; background: var(--acento); box-shadow: 0 0 0 3px rgb(15 21 25 / .6); }
 .marca:is(:hover, :focus)::before { background: #fff; }
-.marca span { position: absolute; bottom: 100%; left: 50%; translate: -50% 0; width: max-content; max-width: min(16rem, 60vw); padding: .125rem .625rem; border-radius: 4px; background: var(--fondo); color: var(--texto); font-size: .875rem; opacity: 0; pointer-events: none; }
+.marca span { position: absolute; bottom: 100%; left: 50%; translate: -50% 0; width: max-content; max-width: min(16rem, 60vw); padding: .125rem .625rem; background: var(--fondo); color: var(--texto); font-size: 1.125rem; opacity: 0; pointer-events: none; }
 .marca[data-lado="izq"] span { left: 0; translate: 0 0; }
 .marca[data-lado="der"] span { left: auto; right: 0; translate: 0 0; }
 .marca:is(:hover, :focus) { z-index: 1; }
@@ -52,78 +51,94 @@ h1 { font-family: "Jersey 10", var(--sans); font-weight: 400; font-size: clamp(3
 .control-hora a:not(.fuente) { color: var(--suave); }
 .control-hora .fuente { margin-left: auto; color: var(--suave); }
 [hidden] { display: none !important; }
-/* En pantallas anchas el texto va en dos columnas, para dejarle más alto a la escena */
-@media screen and (min-width: 900px) {
-  .portada { padding-block: 1rem clamp(34rem, calc(100svh - 18rem), 50rem); }
-  .texto { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4rem; }
-  .texto h1 { width: min-content; }
-  .texto .profesion { font-size: 1.25rem; }
-  .texto .resumen { margin-top: .5rem; font-size: 1.125rem; }
-  .texto .acciones { margin-top: 1.25rem; }
-}
-/* En el teléfono la escena va justo bajo el nombre y se ve al abrir; el resto del texto queda debajo */
-@media screen and (max-width: 899.98px) {
-  .portada { display: flex; flex-direction: column; padding-block: .5rem 1rem; }
-  .texto { display: contents; }
-  .texto > :last-child { order: 1; }
-  h1 { font-size: min((100vw - 3rem) / 5.95, max(3.75rem, 11vw)); } /* nombre y profesión caben en una línea cada uno */
-  .profesion { margin-top: .75rem; font-size: min((100vw - 3rem) / 18.2, max(1.125rem, 3vw), 1.5rem); }
-  .control-hora { position: static; margin-top: clamp(17rem, calc(100svh - 14.5rem), 38rem); padding-top: .5rem; }
-}
-.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; margin-top: 2.25rem; }
-.boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; background: none; border: 1px solid var(--linea); border-radius: 6px; color: var(--texto); font-weight: 500; text-decoration: none; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 1.25rem; }
+.boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; background: none; border: 1px solid rgb(255 255 255 / .35); color: var(--texto); text-decoration: none; }
 .boton.principal { background: var(--acento); border-color: var(--acento); color: var(--fondo); }
 .boton.principal:hover { background: #ffc67d; }
 
-main > section + section { padding-block: 3rem 4rem; border-top: 1px solid var(--linea); }
-main > .portada + section { border-top: 0; }
-h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 2rem; }
-h3 { font-size: 1.1875rem; line-height: 1.35; }
-
-/* Trayectoria: fechas, riel y contenido */
-.hito { display: grid; grid-template-columns: 11rem 1fr; }
-.hito > div { position: relative; padding: 0 0 2.5rem 2rem; border-left: 1px solid var(--linea); }
+/* Secciones */
+.hito { display: grid; grid-template-columns: 9rem 1fr; }
+.hito > div { position: relative; padding: 0 0 1.5rem 2rem; border-left: 2px solid var(--acento); }
 .hito:last-child > div { padding-bottom: 0; }
-.hito > div::before { content: ""; position: absolute; left: -6px; top: .45rem; width: 11px; height: 11px; border-radius: 50%; background: var(--fondo); border: 2px solid var(--suave); }
-#experiencia .hito:first-child > div::before { background: var(--acento); border-color: var(--acento); }
-.fechas { font: .875rem/1.8 var(--mono); color: var(--suave); padding-right: 1rem; }
-.lugar { color: var(--suave); }
-.logros { max-width: 40rem; margin-top: .75rem; padding-left: 1.1rem; list-style: disc; }
-.logros li::marker { color: var(--suave); }
-.logros li + li { margin-top: .35rem; }
-
-.proyectos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2rem 3rem; }
-.proyectos p { margin-top: .35rem; color: var(--suave); }
-.habilidades > div { display: grid; grid-template-columns: 11rem 1fr; gap: .25rem 2rem; padding-block: .6rem; }
-dt { color: var(--suave); }
+.hito > div::before { content: ""; position: absolute; left: -6px; top: .6rem; width: 10px; height: 10px; background: var(--acento); }
+.logros { max-width: 44rem; margin-top: .5rem; padding-left: 1.1rem; list-style: square; }
+.logros li::marker { color: var(--acento); }
+.logros li + li { margin-top: .2rem; }
+.proyectos > li > div { text-wrap: pretty; }
+.tecnologias, dt { color: var(--acento); }
+.tecnologias { margin: .15rem 0 .4rem; }
+.aporte { margin-top: .4rem; }
+.enlaces { display: flex; gap: 1.25rem; margin-top: .4rem; }
+.enlaces a { padding-block: .25rem; }
 dd { margin: 0; }
 
-@media (max-width: 40rem) {
-  .barra nav { display: none; }
-  .hito { grid-template-columns: 1fr; }
-  .hito .fechas { padding-left: 1.5rem; border-left: 1px solid var(--linea); }
-  .hito > div { padding-left: 1.5rem; }
-  .habilidades > div { grid-template-columns: 1fr; }
+/* Las secciones se turnan en el mismo lugar. El título ya lo dice el menú, así que solo lo leen los lectores de pantalla */
+@media screen {
+  .panel > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media screen and (min-width: 900px) {
+  body { padding-left: 11rem; }
+  .barra { position: fixed; inset: 0 auto 0 0; z-index: 2; width: 11rem; display: flex; flex-direction: column; justify-content: space-between; padding: 1.5rem 1.25rem; background: var(--fondo); border-right: 1px solid var(--linea); font-size: 1.5rem; }
+  .barra a::before { content: ""; width: 8px; height: 8px; margin-right: .75rem; }
+  .barra a[aria-current]::before { background: var(--acento); }
+  .portada { padding-block: 2rem clamp(32.75rem, calc(100svh - 27rem), 50rem); }
+  /* Apiladas: el alto es el de la más larga y el dibujo no se mueve al cambiar */
+  .paneles { display: grid; }
+  .panel { grid-area: 1 / 1; visibility: hidden; }
+  .panel.activo { visibility: visible; }
+  .panel-inicio { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4rem; }
+  .panel-inicio h1 { width: min-content; }
+  .proyectos { display: grid; grid-template-columns: 1.7fr 1fr; gap: 3rem; }
+  .habilidades { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 3rem; }
+}
+/* En el teléfono el menú va arriba. En inicio, el dibujo va justo bajo el nombre y se ve al abrir */
+@media screen and (max-width: 899.98px) {
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 4rem; padding-inline: 1.5rem; font-size: min(1.375rem, 4.8vw); }
+  .barra nav { display: flex; gap: clamp(.4rem, 2.2vw, 1.75rem); }
+  #idioma { padding: 0 .5rem; }
+  .portada { display: flex; flex-direction: column; padding-block: .5rem 1.5rem; }
+  .paneles, .panel-inicio.activo { display: contents; }
+  .panel:not(.activo) { display: none; }
+  .panel-inicio > :last-child { order: 1; margin-top: 1.5rem; }
+  h1 { font-size: min((100vw - 3rem) / 5.95, max(3.75rem, 11vw)); } /* el nombre cabe en una línea */
+  .profesion { margin-top: .75rem; font-size: min(1.5rem, 6.3vw); }
+  .proyectos > li + li { margin-top: 2rem; }
+  .habilidades > div + div { margin-top: 1rem; }
+  .control-hora { position: static; margin-top: clamp(17rem, calc(100svh - 14.5rem), 38rem); padding-top: .5rem; }
+}
+@media (max-width: 40rem) {
+  .hito { grid-template-columns: 1fr; }
+  .hito .fechas { padding-left: 2rem; border-left: 2px solid var(--acento); }
+}
 
 /* CV en papel / PDF: claro y compacto */
 @media print {
-  @page { margin: 16mm; }
+  @page { margin: 13mm 16mm; }
   :root { color-scheme: light; --fondo: #fff; --linea: #ccc; --texto: #111; --suave: #555; --acento: #8a4b00; }
-  body { font-size: 10.5pt; line-height: 1.45; }
+  body { font: 10pt/1.4 var(--sans); }
+  h1, h2, h3 { font-family: var(--sans); font-weight: 700; }
   .barra, .acciones, .saltar, #cielo, .tiempo, .astro, .marcas, .control-hora { display: none; }
   .solo-papel { display: block; }
   main { max-width: none; padding: 0; }
-  .portada { padding: 0 0 6mm; }
-  h1 { font-family: var(--sans); font-weight: 700; font-size: 26pt; }
+  h1 { font-size: 26pt; }
   .profesion { font-size: 12pt; margin-top: 1mm; }
   .resumen { font-size: 11pt; margin-top: 3mm; max-width: none; }
-  main > section + section { padding-block: 5mm; }
-  h2 { font-size: 14pt; margin-bottom: 3mm; break-after: avoid; }
+  .panel + .panel { padding-block: 3.5mm; border-top: 1px solid var(--linea); }
+  .panel-inicio { padding-bottom: 3mm; }
+  h2 { font-size: 13pt; margin-bottom: 2mm; break-after: avoid; }
   h3 { font-size: 11pt; }
-  .hito, .proyectos li { break-inside: avoid; }
+  .hito, .proyectos > li { break-inside: avoid; }
+  .proyectos > li, .habilidades > div { display: grid; grid-template-columns: 38mm 1fr; gap: 0 6mm; }
+  .tecnologias, dt { color: var(--suave); }
+  .habilidades > div { padding-block: .8mm; }
+  .proyectos > li + li { margin-top: 5mm; }
+  .proyectos > li > div, .logros { max-width: none; }
+  .tecnologias { font-size: 9pt; margin-top: 1mm; }
+  .aporte, .logros, .enlaces { margin-top: 1.5mm; }
+  .enlaces a { padding: 0; font-size: 0; }
+  .enlaces a::after { content: attr(href); font-size: 9pt; }
   .hito { grid-template-columns: 38mm 1fr; }
   .hito .fechas { border: 0; padding-left: 0; }
-  .hito > div { padding-bottom: 5mm; }
+  .hito > div { padding-bottom: 3mm; border-left-width: 1px; border-color: var(--linea); }
+  .hito > div::before { display: none; }
 }
