@@ -1,14 +1,14 @@
 const UI = {
   es: { inicio: "Inicio", experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
         pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en", codigo: "Ver código", demo: "Ver demo",
-        escena: { hora: "Hora del día", sol: "Arrastra el sol para cambiar la hora", luna: "Arrastra la luna para cambiar la hora", ahora: "Volver a ahora",
+        escena: { hora: "Hora del día", ahora: "Volver a ahora",
                   lugares: { muelle: "Muelle", plaza: "Plaza Selk'nam", armas: "Plaza de Armas", letras: "Letras de Porvenir", cisne: "Monumento al cisne de cuello negro",
                              nueva: "Iglesia de la Plaza de Armas", sales: "Iglesia San Francisco de Sales",
                              croata: "Parque Croata y Monumento a los Inmigrantes", planta: "Planta Nova Austral", escultura: "Escultura selk'nam del Mirador Hain" }, fuente: "Datos: Open-Meteo",
                   tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
   en: { inicio: "Home", experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
         pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es", codigo: "View code", demo: "View demo",
-        escena: { hora: "Time of day", sol: "Drag the sun to change the time", luna: "Drag the moon to change the time", ahora: "Back to now",
+        escena: { hora: "Time of day", ahora: "Back to now",
                   lugares: { muelle: "Pier", plaza: "Selk'nam Square", armas: "Main square", letras: "Porvenir letters", cisne: "Black-necked swan monument",
                              nueva: "Church on the main square", sales: "San Francisco de Sales Church",
                              croata: "Croatian Park and Immigrants' Monument", planta: "Nova Austral plant", escultura: "Selk'nam sculpture at Mirador Hain" }, fuente: "Data: Open-Meteo",
@@ -69,11 +69,39 @@ let activa = "inicio";
 function mostrar() {
   const pedida = location.hash.slice(1) || "inicio", paneles = [...document.querySelectorAll(".panel")];
   if (paneles.some((p) => p.dataset.seccion === pedida)) activa = pedida;
-  for (const p of paneles) p.classList.toggle("activo", p.dataset.seccion === activa);
+  for (const p of paneles) p.inert = !p.classList.toggle("activo", p.dataset.seccion === activa); // inert: fuera del teclado y de los lectores de pantalla
   for (const a of document.querySelectorAll("#menu a")) {
     if (a.hash === `#${activa}`) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
+}
+
+// Al cambiar de sección, la anterior se apaga y la nueva aparece con un barrido tramado, como el cielo.
+// El barrido es una máscara: opaca a la izquierda y cada vez con menos píxeles hacia la derecha.
+const BORDE_BARRIDO = 168, LARGO_BARRIDO = 2400;
+const barrido = (() => {
+  const px = 3, orden = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const lienzo = Object.assign(document.createElement("canvas"), { width: LARGO_BARRIDO, height: px * 4 }), g = lienzo.getContext("2d");
+  g.fillRect(0, 0, LARGO_BARRIDO - BORDE_BARRIDO, px * 4);
+  for (let i = 0; i < BORDE_BARRIDO / px; i++) for (let j = 0; j < 4; j++)
+    if ((orden[j * 4 + i % 4] + 0.5) / 16 > i * px / BORDE_BARRIDO) g.fillRect(LARGO_BARRIDO - BORDE_BARRIDO + i * px, j * px, px, px);
+  return `url(${lienzo.toDataURL()})`;
+})();
+let animaciones = [];
+function animar(antes, ahora) {
+  for (const a of animaciones) a.cancel();
+  animaciones = [];
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const apilados = getComputedStyle(antes).display !== "none"; // en el teléfono la anterior ya no está
+  if (apilados) animaciones.push(antes.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "steps(4)" }));
+  const piezas = ahora.querySelectorAll(".panel-inicio > div > *, .proyectos > li > div > *, .hito, .habilidades > div");
+  piezas.forEach((pieza, i) => {
+    const mascara = { maskImage: barrido, maskRepeat: "repeat-y" };
+    animaciones.push(pieza.animate([
+      { ...mascara, maskPosition: `${-LARGO_BARRIDO}px 0` },
+      { ...mascara, maskPosition: `${Math.min(0, pieza.offsetWidth + BORDE_BARRIDO - LARGO_BARRIDO)}px 0` },
+    ], { duration: 480, delay: (apilados ? 120 : 0) + i * 45, easing: "steps(16)", fill: "backwards" }));
+  });
 }
 
 function pintar() {
@@ -133,5 +161,6 @@ window.addEventListener("popstate", () => {
   mostrar();
   if (activa === antes) return;
   window.scrollTo(0, 0);
+  animar(...[antes, activa].map((id) => document.querySelector(`.panel-${id}`)));
   Escena.repintar();
 });

@@ -5,10 +5,10 @@
 // ─────────────────────────────────────────────────────────────
 const CV = {
   nombre: "Patricio Cáceres",
-  profesion: { es: "Desarrollador web Python y Django", en: "Python and Django web developer" },
+  profesion: { es: "Analista Programador", en: "Programmer Analyst" },
   resumen: {
-    es: "Desarrollé en equipo un sistema para un local de comida rápida, con pedidos, cocina, caja e inventario. Estudio Analista Programador, con egreso en 2026, y busco mi primer trabajo como desarrollador: práctica, trainee o junior.",
-    en: "I worked in a team to build a system for a fast-food restaurant, covering orders, kitchen, checkout and inventory. I'm studying programming and systems analysis (class of 2026) and looking for my first developer role: internship, trainee or junior.",
+    es: "Estudio Analista Programador, con egreso en 2026, y busco mi primer trabajo como desarrollador: práctica, trainee o junior.",
+    en: "I'm studying programming and systems analysis (class of 2026) and looking for my first developer role: internship, trainee or junior.",
   },
   ubicacion: "Porvenir, Chile",
 

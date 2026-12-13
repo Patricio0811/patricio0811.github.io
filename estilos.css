@@ -22,13 +22,13 @@ main:focus { outline: none; }
 .saltar:focus { top: 1rem; }
 .solo-papel { display: none; }
 
-main { max-width: 72rem; margin-inline: auto; padding-inline: 1.5rem; }
+main { padding-inline: 1.5rem; }
 .barra a { display: flex; align-items: center; min-height: 2.75rem; color: var(--texto); text-decoration: none; }
 .barra a:hover, .barra a[aria-current] { color: var(--acento); }
 #idioma { min-height: 2.75rem; padding: 0 1rem; background: none; border: 1px solid rgb(255 255 255 / .35); }
 #idioma:hover, .boton:hover { border-color: var(--acento); }
 
-#cielo { position: absolute; top: 0; left: 0; z-index: -1; image-rendering: pixelated; }
+#cielo { position: absolute; top: 0; left: 0; z-index: -1; object-fit: cover; object-position: 0 0; image-rendering: pixelated; }
 .portada { position: relative; }
 h1, h2, h3 { font-family: var(--titulo); font-weight: 400; }
 h1 { font-size: 7.5rem; line-height: .85; }
@@ -36,7 +36,9 @@ h3 { font-size: 2rem; line-height: 1; }
 .profesion { margin-top: 1rem; font-size: 1.75rem; color: var(--acento); }
 .resumen { max-width: 38rem; font-size: 1.5rem; }
 .ubicacion { margin-top: .75rem; }
-.control-hora { position: absolute; inset: auto 0 .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .875rem; font-size: 1.125rem; color: var(--suave); }
+/* Sobre el dibujo, abajo: volver a la hora real y los créditos que piden el mapa y el clima */
+.control-hora { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; font-size: 1rem; }
+.control-hora > * { padding: .2rem .5rem; background: rgb(15 21 25 / .75); }
 .astro { position: absolute; width: 3.5rem; height: 3.5rem; margin: -1.75rem 0 0 -1.75rem; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .marca { position: absolute; width: 1.75rem; height: 1.75rem; margin: -.875rem 0 0 -.875rem; padding: 0; background: none; border: 0; }
 .marca::before { content: ""; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; background: var(--acento); box-shadow: 0 0 0 3px rgb(15 21 25 / .6); }
@@ -47,9 +49,9 @@ h3 { font-size: 2rem; line-height: 1; }
 .marca:is(:hover, :focus) { z-index: 1; }
 .marca:is(:hover, :focus) span { opacity: 1; }
 .astro.agarrado { cursor: grabbing; }
-.control-hora button { min-height: 2rem; padding: 0; background: none; border: 0; color: var(--acento); text-decoration: underline; text-underline-offset: .25em; }
-.control-hora a:not(.fuente) { color: var(--suave); }
-.control-hora .fuente { margin-left: auto; color: var(--suave); }
+.control-hora a { color: var(--texto); text-decoration: none; }
+.control-hora a:hover { text-decoration: underline; }
+.control-hora button { position: absolute; left: 0; bottom: 0; min-height: 2.25rem; padding-inline: .75rem; border: 0; color: var(--acento); font-size: 1.25rem; }
 [hidden] { display: none !important; }
 .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 1.25rem; }
 .boton { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; background: none; border: 1px solid rgb(255 255 255 / .35); color: var(--texto); text-decoration: none; }
@@ -80,32 +82,45 @@ dd { margin: 0; }
   body { padding-left: 11rem; }
   .barra { position: fixed; inset: 0 auto 0 0; z-index: 2; width: 11rem; display: flex; flex-direction: column; justify-content: space-between; padding: 1.5rem 1.25rem; background: var(--fondo); border-right: 1px solid var(--linea); font-size: 1.5rem; }
   .barra a::before { content: ""; width: 8px; height: 8px; margin-right: .75rem; }
-  .barra a[aria-current]::before { background: var(--acento); }
-  .portada { padding-block: 2rem clamp(32.75rem, calc(100svh - 27rem), 50rem); }
+  .barra a[aria-current]::before { background: var(--acento); animation: marcar .24s steps(4); }
+  main { padding: 0; }
+  .portada { min-height: 100svh; padding-block: 2rem 29.6rem; }
   /* Apiladas: el alto es el de la más larga y el dibujo no se mueve al cambiar */
-  .paneles { display: grid; }
-  .panel { grid-area: 1 / 1; visibility: hidden; }
-  .panel.activo { visibility: visible; }
-  .panel-inicio { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 4rem; }
-  .panel-inicio h1 { width: min-content; }
-  .proyectos { display: grid; grid-template-columns: 1.7fr 1fr; gap: 3rem; }
-  .habilidades { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 3rem; }
+  /* El texto ocupa todo el ancho del cielo y crece con la pantalla */
+  .paneles { display: grid; padding-inline: clamp(1.5rem, 2.6vw, 4rem); font-size: clamp(1.375rem, 1.5vw, 2.5rem); }
+  /* Con opacity y no con visibility: esta se hereda, y los textos animados a veces se quedaban ocultos */
+  .panel { grid-area: 1 / 1; opacity: 0; }
+  .panel.activo { opacity: 1; }
+  .panel-inicio { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: clamp(2.5rem, 5vw, 7rem); }
+  h1 { width: min-content; font-size: clamp(7.5rem, 9.5vw, 14rem); }
+  h3 { font-size: 1.5em; }
+  .profesion { font-size: 1.5em; white-space: nowrap; }
+  .resumen { max-width: none; font-size: clamp(1.8rem, 2.55vw, 4rem); line-height: 1.1; text-wrap: pretty; }
+  .logros { max-width: none; padding-left: .85em; }
+  .hito { grid-template-columns: max-content 1fr; gap: 1em; }
+  .hitos { font-size: clamp(1.8rem, 2.8vw, 4.4rem); }
+  .proyectos { display: grid; grid-template-columns: 1.7fr 1fr; gap: clamp(2.5rem, 5vw, 7rem); }
+  .habilidades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25em clamp(2rem, 4vw, 5rem); font-size: clamp(1.5rem, 2.1vw, 3.4rem); }
 }
 /* En el teléfono el menú va arriba. En inicio, el dibujo va justo bajo el nombre y se ve al abrir */
 @media screen and (max-width: 899.98px) {
   .barra { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 4rem; padding-inline: 1.5rem; font-size: min(1.375rem, 4.8vw); }
   .barra nav { display: flex; gap: clamp(.4rem, 2.2vw, 1.75rem); }
   #idioma { padding: 0 .5rem; }
-  .portada { display: flex; flex-direction: column; padding-block: .5rem 1.5rem; }
+  .portada { display: flex; flex-direction: column; min-height: calc(100svh - 4rem); padding-top: .5rem; }
   .paneles, .panel-inicio.activo { display: contents; }
   .panel:not(.activo) { display: none; }
-  .panel-inicio > :last-child { order: 1; margin-top: 1.5rem; }
+  .panel-inicio > :last-child { order: 1; margin-block: 1.5rem 2rem; }
   h1 { font-size: min((100vw - 3rem) / 5.95, max(3.75rem, 11vw)); } /* el nombre cabe en una línea */
   .profesion { margin-top: .75rem; font-size: min(1.5rem, 6.3vw); }
   .proyectos > li + li { margin-top: 2rem; }
   .habilidades > div + div { margin-top: 1rem; }
-  .control-hora { position: static; margin-top: clamp(17rem, calc(100svh - 14.5rem), 38rem); padding-top: .5rem; }
+  .control-hora { position: relative; inset: auto; flex-direction: row; justify-content: flex-start; align-items: flex-end; flex: 1 0 clamp(17rem, calc(100svh - 9.75rem), 42rem); margin-inline: -1.5rem; pointer-events: none; }
+  .control-hora > * { pointer-events: auto; }
+  .control-hora button { bottom: 1.75rem; }
 }
+@keyframes marcar { from { transform: translateX(-1rem) scale(0); } }
+@media (prefers-reduced-motion: reduce) { .barra a::before { animation: none !important; } }
 @media (max-width: 40rem) {
   .hito { grid-template-columns: 1fr; }
   .hito .fechas { padding-left: 2rem; border-left: 2px solid var(--acento); }
