@@ -92,14 +92,18 @@ h3 { font-size: 2rem; line-height: 1; }
 .enlaces { display: flex; gap: 1.25rem; margin-top: .4rem; }
 .enlaces a { padding-block: .25rem; }
 dd { margin: 0; }
+/* Visión: tres etapas sobre una línea que sigue hacia adelante */
+.vision > li { position: relative; padding: 0 0 1.5rem 1.75rem; border-left: 2px solid var(--acento); }
+.vision > li::before { content: ""; position: absolute; left: -6px; top: .6rem; width: 10px; height: 10px; background: var(--acento); }
+.vision p { margin-top: .4rem; text-wrap: pretty; }
 
 /* Las secciones se turnan en el mismo lugar. El título ya lo dice el menú, así que solo lo leen los lectores de pantalla */
 @media screen {
   .panel > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media screen and (min-width: 900px) {
-  body { padding-left: 11rem; }
-  .barra { position: fixed; inset: 0 auto 0 0; z-index: 2; width: 11rem; display: flex; flex-direction: column; justify-content: space-between; padding: 1.5rem 1.25rem; background: var(--fondo); border-right: 1px solid var(--linea); font-size: 1.5rem; }
+  body { padding-left: 13rem; }
+  .barra { position: fixed; inset: 0 auto 0 0; z-index: 2; width: 13rem; display: flex; flex-direction: column; justify-content: space-between; padding: 1.5rem 1.25rem; background: var(--fondo); border-right: 1px solid var(--linea); font-size: 1.5rem; }
   .barra a::before { content: ""; width: 8px; height: 8px; margin-right: .75rem; }
   .barra a[aria-current]::before { background: var(--acento); animation: marcar .24s steps(4); }
   .barra { gap: 1.5rem; overflow-y: auto; }
@@ -127,12 +131,16 @@ dd { margin: 0; }
   .hito { grid-template-columns: max-content 1fr; gap: 1em; }
   .hitos { font-size: clamp(1.8rem, 2.8vw, 4.4rem); }
   .proyectos { display: grid; grid-template-columns: 1.7fr 1fr; gap: clamp(2.5rem, 5vw, 7rem); }
+  .vision { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .vision > li { padding: 1.4em clamp(1.5rem, 3vw, 4rem) 0 0; border: 0; border-top: 3px solid var(--acento); }
+  .vision > li:last-child { padding-right: 0; border-image: linear-gradient(90deg, var(--acento) 40%, transparent) 1; } /* el camino continúa */
+  .vision > li::before { left: 0; top: -9px; width: 15px; height: 15px; }
   .habilidades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25em clamp(2rem, 4vw, 5rem); font-size: clamp(1.5rem, 2.1vw, 3.4rem); }
 }
 /* En el teléfono el menú va arriba. En inicio, el dibujo va justo bajo el nombre y se ve al abrir */
 @media screen and (max-width: 899.98px) {
-  .barra { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 4rem; padding-inline: 1.5rem; font-size: min(1.375rem, 4.8vw); }
-  .barra nav { display: flex; gap: clamp(.4rem, 2.2vw, 1.75rem); }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: .5rem; min-height: 4rem; padding-inline: 1.5rem; font-size: min(1.375rem, 4.1vw); }
+  .barra nav { display: flex; gap: clamp(.4rem, 2.1vw, 1.75rem); }
   #idioma { padding: 0 .5rem; }
   .portada { display: flex; flex-direction: column; min-height: calc(100svh - 4rem); padding-top: .5rem; }
   .paneles, .panel-inicio.activo { display: contents; }
@@ -144,11 +152,12 @@ dd { margin: 0; }
   .habilidades > div + div { margin-top: 1rem; }
   .control-hora { position: relative; inset: auto; flex-direction: row; justify-content: flex-start; align-items: flex-end; flex: 1 0 clamp(17rem, calc(100svh - 9.75rem), 42rem); margin-inline: -1.5rem; }
   .control-hora > button { bottom: 1.75rem; }
-  .control-hora > .juguetes { position: absolute; top: .75rem; right: 1.5rem; display: flex; gap: .5rem; padding: 0; background: none; font-size: 1.25rem; }
+  .control-hora > .juguetes { position: absolute; inset: .75rem 1.5rem auto; display: flex; justify-content: space-between; pointer-events: none; padding: 0; background: none; font-size: 1.25rem; }
+  .juguetes > * { pointer-events: auto; }
   .climas { position: relative; }
   .climas p, .climas:not(.abierto) .opciones { display: none; }
   .desplegar.desplegar, .jugar.jugar { min-height: 2.5rem; padding: 0 .75rem; background: rgb(15 21 25 / .75); }
-  .opciones { position: absolute; z-index: 1; top: calc(100% + .25rem); right: 0; display: grid; min-width: 100%; background: var(--fondo); }
+  .opciones { position: absolute; z-index: 1; top: calc(100% + .25rem); left: 0; display: grid; min-width: 100%; background: var(--fondo); }
   .climas .opciones button { min-height: 2.75rem; padding: 0 1rem; }
 }
 @keyframes marcar { from { transform: translateX(-1rem) scale(0); } }
@@ -164,7 +173,7 @@ dd { margin: 0; }
   :root { color-scheme: light; --fondo: #fff; --linea: #ccc; --texto: #111; --suave: #555; --acento: #8a4b00; }
   body { font: 10pt/1.4 var(--sans); }
   h1, h2, h3 { font-family: var(--sans); font-weight: 700; }
-  .barra, .acciones, .saltar, #cielo, .tiempo, .astro, .perro, .juego, .marcas, .control-hora { display: none; }
+  .barra, .acciones, .saltar, #cielo, .tiempo, .astro, .perro, .juego, .panel-vision, .marcas, .control-hora { display: none; }
   .solo-papel { display: block; }
   main { max-width: none; padding: 0; }
   h1 { font-size: 26pt; }

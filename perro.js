@@ -1,5 +1,5 @@
-// El perro del mirador: negro, de orejas grandes y caídas, hocico canoso y una mancha blanca en el pecho.
-// Sigue al cursor o al dedo, se sienta al llegar y de noche duerme; una caricia lo despierta.
+// Nanai, el perro del mirador: negro, de orejas grandes y caídas, hocico canoso y una mancha blanca en el pecho.
+// Sigue al cursor o al dedo, se sienta al llegar y de noche duerme en su casita; una caricia lo despierta.
 // También es el pastor del juego de las ovejas (ovejas.js), que usa solo pintar().
 const Perro = (() => {
   // N pelaje, G brillo del pelo, X patas del otro lado, M canas, B blanco, O ojo, K nariz, L lengua. Todos miran a la derecha.
@@ -106,12 +106,12 @@ const Perro = (() => {
   }
 
   // ── El que vive en la portada ──
-  let x = null, meta = 0, lado = 1, anda = false, pose = "sentado", antes = 0, recorrido = 0, deNoche = false;
+  let x = null, meta = 0, lado = 1, anda = false, pose = "sentado", antes = 0, recorrido = 0, deNoche = false, conSueno = false;
   let despierto = 0, feliz = 0; // hasta qué momento
   const ahora = () => performance.now();
 
   function seguir(a) {
-    if (pose === "dormido") return;
+    if (conSueno) return; // va a acostarse o ya duerme
     meta = a;
     despierto = ahora() + 8000;
   }
@@ -120,20 +120,23 @@ const Perro = (() => {
     despierto = ahora() + 10000;
     meta = x;
   }
-  function avanzar({ min, max, noche, quieto }) {
+  function avanzar({ min, max, casa, noche, quieto }) {
     const ms = ahora(), dt = Math.min(0.15, (ms - antes) / 1000);
     antes = ms; deNoche = noche;
-    if (x === null) meta = x = min + (max - min) * 0.45;
+    if (x === null) meta = x = noche ? casa : min + (max - min) * 0.45;
+    conSueno = noche && ms > despierto;
+    if (conSueno) { meta = casa; if (quieto) x = casa; }
     x = Math.max(min, Math.min(max, x));
-    const falta = Math.max(min, Math.min(max, meta)) - x, lejos = Math.abs(falta), duerme = noche && ms > despierto;
-    anda = !quieto && ms > feliz && !duerme && lejos > (anda ? 1 : 12);
+    const falta = Math.max(min, Math.min(max, meta)) - x, lejos = Math.abs(falta);
+    anda = !quieto && ms > feliz && lejos > (anda || conSueno ? 1 : 12);
     if (anda) {
       const paso = Math.min(lejos, (lejos > 70 ? 110 : 50) * dt);
       lado = Math.sign(falta);
       x += lado * paso;
       recorrido += paso;
     }
-    pose = anda ? "camina" : ms < feliz ? "feliz" : duerme ? "dormido" : "sentado";
+    if (conSueno && !anda) lado = 1; // asoma la cabeza por la puerta
+    pose = anda ? "camina" : ms < feliz ? "feliz" : conSueno ? "dormido" : "sentado";
   }
   const dibujar = (punto, suelo, quieto) => pintar(punto, {
     x, suelo, lado, pose, recorrido, noche: deNoche,

@@ -40,7 +40,7 @@ const Escena = (() => {
   const minutoEn = (x) => Math.round((W - ORILLA - x) / (W - ORILLA * 2) * ULTIMO);
   function posicion(altura) {
     const luna = altura < -2;
-    const sube = luna ? Math.min(34, (-altura - 2) * 5 - 7) : altura < 0 ? 4 + altura * 5.5 : 4 + altura * 0.5;
+    const sube = luna ? Math.min(estrecha ? 23 : 34, (-altura - 2) * 5 - 7) : altura < 0 ? 4 + altura * 5.5 : 4 + altura * 0.5;
     return { luna, sube, x: Math.round(xDe(minuto())), y: Math.round(horizonte() - sube) };
   }
 
@@ -159,7 +159,7 @@ const Escena = (() => {
   let agua = [], orillas = [], paseo = []; // agua: 1 donde hay bahía; orillas: [x, fila] donde empieza; paseo: camino de la costanera
   const hayAgua = (x, y) => agua[Math.round(y) * W + Math.round(x)] === 1;
 
-  let ciudad, luces, humos; // luces: [x, y, ancho, alto] de cada ventana o farol
+  let ciudad, luces, humos; // luces: [x, y, ancho, alto, color si es fija] de cada ventana o farol
 
   function casa(g, x, y, w, n) {
     const d = en(g, x, y), techo = elegir(TECHOS, n), muro = elegir(MUROS, n + 0.3);
@@ -544,6 +544,37 @@ const Escena = (() => {
     }));
   }
 
+  // La casita de Nanai: de tablas, con techo de zinc, su nombre sobre la puerta y el plato al lado
+  const xCasita = () => angosta() ? Math.round(W * 0.6) : xEscultura() + 85;
+  function casita(g, x, y) {
+    const d = en(g, x, y);
+    for (let j = 0; j < 22; j++) for (let dx = -18; dx <= 18; dx++) d(j % 4 === 3 ? "#8f5f33" : azar(dx * 1.7 + j * 9) > 0.85 ? "#ad7740" : dx > 14 ? "#a97240" : "#c48c50", dx, -1 - j, 1, 1);
+    for (let j = 0; j < 17; j++) d(j % 4 === 3 ? "#8f5f33" : "#b98148", -17 + j, -23 - j, 35 - j * 2, 1);
+    for (let j = 0; j < 22; j++) for (const lado of [-1, 1]) { // techo a dos aguas
+      const px = lado * (22 - j), py = -20 - j;
+      d(lado < 0 ? "#6fb2dc" : "#3f7fb5", px, py, 1, 1);
+      d(lado < 0 ? "#4d9ccb" : "#326894", px, py + 1, 1, 3);
+    }
+    d("#6fb2dc", -1, -42, 3, 1);
+    const puerta = [[-12, 26, 11], [-11, 24, 3], [-9, 20, 2]]; // arco: x, ancho, alto de cada tramo, de abajo hacia arriba
+    let base = 0;
+    for (const [dx, ancho, alto] of puerta) {
+      d("#6f4524", dx - 1, -base - alto - 1, ancho + 2, alto + 1);
+      base += alto;
+    }
+    base = 0;
+    for (const [dx, ancho, alto] of puerta) {
+      d("#3a2418", dx, -base - alto, ancho, alto);
+      luces.push([x + dx, y - base - alto, ancho, alto, base ? "#8a5626" : "#a86a2c"]);
+      base += alto;
+    }
+    d("#a8433f", -12, -2, 26, 2); // manta
+    d("#6f4524", -17, -29, 35, 11);
+    d("#f3ead2", -16, -28, 33, 9);
+    [..."NANAI"].forEach((l, n) => [...GRANDES[l]].forEach((v, i) => { if (v === "1") d("#3a2418", -14 + n * 6 + i % 5, -27 + Math.floor(i / 5), 1, 1); }));
+    d("#2f5f8a", 22, -3, 9, 3); d("#4d8fc4", 22, -3, 9, 1); d("#8a5a34", 24, -4, 5, 1); // plato
+  }
+
   function farol(g, x, y, h) { // con panel solar
     const d = en(g, x, y);
     d("#aeb6bb", 0, -h, 2, h);
@@ -772,6 +803,7 @@ const Escena = (() => {
     caja(g, "#6f231d", 0, p - alto + 1, W, 1);
     if (!chico) panel(g, xEscultura() + 22, p - 1);
     escultura(g, xEscultura(), p - 1);
+    casita(g, xCasita(), p - 2);
     poste(g, Math.round(chico ? W * 0.86 : Math.min(W * 0.9, W - 54)), p - 1); // a su derecha van los créditos
   }
 
@@ -959,7 +991,7 @@ const Escena = (() => {
     tenida.globalCompositeOperation = "destination-in";
     tenida.drawImage(ciudad.canvas, 0, 0);
     tenida.globalCompositeOperation = "source-over";
-    luces.forEach(([x, y, w, h], i) => { if (azar(i + 33) < prendidas) caja(tenida, i % 5 ? "#ffd27a" : "#fff0c4", x, y, w, h); });
+    luces.forEach(([x, y, w, h, color], i) => { if (color ? prendidas > 0.3 : azar(i + 33) < prendidas) caja(tenida, color ?? (i % 5 ? "#ffd27a" : "#fff0c4"), x, y, w, h); });
 
     if (estado.modo === "nieve" || nevado) nevar(luz);
 
@@ -1130,7 +1162,7 @@ const Escena = (() => {
     const pastos = [["#7fa850", "#648f42", "#a3c26a"], ["#5f8c48", "#4c763b", "#86ad5c"], ["#b9b765", "#93a050", "#d8cd86"]].map((p) => p.map((h) => rgb(mezcla(hex(h), [236, 242, 250], nevado * 0.6).map((v, i) => v * luz[i] / 255)))), arriba = loma() + 9, base = piso() - (angosta() ? 22 : 27);
     for (let i = 0; i < W / 12; i++) {
       const x = i * 12 + azar(i + 60) * 10, y = base - azar(i + 90) * Math.max(0, base - arriba), alto = 7 + azar(i + 120) * 5;
-      if (Math.abs(x - xEscultura()) < 18 || x / W > (angosta() ? 0.82 : 0.88) && x / W < 0.95) continue;
+      if (Math.abs(x - xEscultura()) < 18 || Math.abs(x - xCasita()) < 30 || x / W > (angosta() ? 0.82 : 0.88) && x / W < 0.95) continue;
       const pasto = pastos[Math.floor(azar(i + 150) * 3)], viene = f * 6 + Math.sin(t * (1.5 + f * 6) - x / 14) * (0.5 + f * 1.8);
       for (let b = -4; b <= 4; b++) for (let k = 0; k < alto - Math.abs(b) * 0.8; k++) {
         const q = k / alto;
@@ -1140,7 +1172,7 @@ const Escena = (() => {
 
     // El perro camina sobre las tablas, sin meterse detrás de los botones ni de los créditos
     const suelo = piso() - 2, chico = angosta();
-    Perro.avanzar({ min: chico ? 16 : 60, max: W - (chico ? 16 : 72), noche: s.altura < -2, quieto: quieto.matches });
+    Perro.avanzar({ min: chico ? 16 : 60, max: W - (chico ? 16 : 72), casa: xCasita() + 4, noche: s.altura < -2, quieto: quieto.matches });
     c.globalAlpha = 0.35;
     caja(c, "#1a0c0a", Perro.x - 10, suelo - 1, 21, 2);
     c.globalAlpha = 1;

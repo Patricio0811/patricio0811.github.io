@@ -71,4 +71,29 @@ const CV = {
     { grupo: { es: "También conozco", en: "Also familiar with" }, lista: "React" },
     { grupo: { es: "Idiomas", en: "Languages" }, lista: { es: "Español nativo, inglés avanzado", en: "Native Spanish, advanced English" } },
   ],
+
+  // Visión a futuro: cada etapa con su título y su texto
+  vision: [
+    {
+      titulo: { es: "Seguir creciendo", en: "Keep growing" },
+      texto: {
+        es: "Mirando hacia el futuro, mis expectativas están enfocadas en continuar creciendo tanto a nivel personal como profesional. Quiero seguir ampliando mis conocimientos, enfrentar nuevos desafíos y desarrollar habilidades que me permitan desenvolverme en el mundo de la tecnología y la informática.",
+        en: "Looking ahead, I want to keep growing both personally and professionally. I want to keep expanding my knowledge, take on new challenges and develop the skills I need to make my way in the world of technology and computing.",
+      },
+    },
+    {
+      titulo: { es: "Aportar en proyectos", en: "Contribute to projects" },
+      texto: {
+        es: "Aspiro a participar en proyectos que representen un desafío, donde pueda aplicar lo aprendido, aportar ideas y seguir aprendiendo constantemente. También busco alcanzar una estabilidad que me permita cumplir mis metas personales y profesionales.",
+        en: "I hope to take part in challenging projects where I can apply what I've learned, contribute ideas and never stop learning. I'm also looking for the stability to meet my personal and professional goals.",
+      },
+    },
+    {
+      titulo: { es: "Superarme día a día", en: "Get better every day" },
+      texto: {
+        es: "Sé que el camino requiere esfuerzo, dedicación y perseverancia, pero mi objetivo es construir un futuro del que pueda sentirme orgulloso, sin dejar de aprender, explorar nuevas oportunidades y superarme día a día.",
+        en: "I know the road takes effort, dedication and perseverance, but my goal is to build a future I can be proud of, while I keep learning, exploring new opportunities and getting better every day.",
+      },
+    },
+  ],
 };
