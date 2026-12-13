@@ -7,14 +7,14 @@ const Escena = (() => {
   const RAD = Math.PI / 180, MIN = 60000, DIA = 1440 * MIN;
   const API = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,wind_speed_10m,cloud_cover`;
 
-  const estado = { minuto: null, clima: null }; // minuto null = hora actual
+  const estado = { minuto: null, clima: null, modo: null }; // minuto null = hora actual; modo null = clima real
   const lienzo = document.getElementById("cielo");
   const c = lienzo.getContext("2d");
   const quieto = matchMedia("(prefers-reduced-motion: reduce)");
   let izq = 0; // ancho de la barra lateral: el dibujo empieza donde ella termina
   let PX = 3, estrecha = false; // PX: tamaño de cada píxel del dibujo, cerca de 2 en pantallas angostas
   let W = 0, H = 0, bajo = 160; // bajo: filas desde el horizonte hasta el final
-  let visible = true, cuadro = 0, textos = null;
+  let visible = true, pausada = false, cuadro = 0, textos = null;
 
   // ── Hora y sol ──
   const minutoActual = () => Math.floor((((Date.now() + UTC * 60 * MIN) % DIA) + DIA) % DIA / MIN);
@@ -52,8 +52,10 @@ const Escena = (() => {
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const azar = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
   const elegir = (lista, n) => lista[Math.floor(azar(n) * lista.length)];
-  const viento = () => estado.clima?.viento ?? 25;
-  const nubosidad = () => (estado.clima?.nubes ?? 30) / 100;
+  // Climas que se pueden elegir: viento en km/h, nubes de 0 a 1 y cuánta luz dejan pasar
+  const CLIMAS = { lluvia: [38, 0.95, 0.74], nieve: [12, 0.85, 0.95], viento: [95, 0.45, 1], aurora: [8, 0.05, 1] };
+  const viento = () => CLIMAS[estado.modo]?.[0] ?? estado.clima?.viento ?? 25;
+  const nubosidad = () => CLIMAS[estado.modo]?.[1] ?? (estado.clima?.nubes ?? 30) / 100;
   const caja = (g, color, x, y, w, h) => { g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const en = (g, x, y) => (color, dx, dy, w, h) => caja(g, color, x + dx, y + dy, w, h); // dibuja relativo a un punto
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -84,10 +86,10 @@ const Escena = (() => {
     if (i < 0) i = PALETA.length - 1;
     const b = PALETA[i], a = PALETA[Math.max(0, i - 1)];
     const t = a === b ? 0 : Math.min(1, (altura - a[0]) / (b[0] - a[0]));
-    const gris = nubosidad() * 0.5;
+    const gris = nubosidad() * 0.5, deja = CLIMAS[estado.modo]?.[2] ?? 1;
     return [1, 2, 3, 4].map((k) => {
       const col = mezcla(a[k], b[k], t), m = (col[0] + col[1] + col[2]) / 3;
-      return mezcla(col, [m * 0.94, m, m * 1.06], k === 4 ? gris * 0.3 : gris);
+      return mezcla(col, [m * 0.94, m, m * 1.06], k === 4 ? gris * 0.3 : gris).map((v) => v * deja);
     });
   }
 
@@ -99,7 +101,7 @@ const Escena = (() => {
   const angosta = () => estrecha;
   // Texto que queda sobre el cielo: en el teléfono, la sección abierta (de la de inicio, solo el nombre y la profesión)
   const titular = () => document.querySelector(!angosta() ? ".paneles" : ".panel-inicio.activo > :first-child, .panel.activo:not(.panel-inicio)").getBoundingClientRect();
-  const piso = () => H;
+  const piso = () => H - (angosta() ? 10 : 0); // en el teléfono, los créditos van sobre las tablas de más abajo
   const loma = () => piso() - Math.max(24, Math.round(bajo * 0.2)); // borde del cerro del mirador
   const cresta = (x) => Math.round(horizonte() - 4 - 2.6 * Math.sin(x / 61 + 0.6) - 1.3 * Math.sin(x / 23) - 3 * x / W);
 
@@ -758,8 +760,8 @@ const Escena = (() => {
     farol(g, Math.round(W * (chico ? 0.55 : 0.4)), p - 3, Math.max(34, p - horizonte() - filaBorde() - 24));
 
     const alto = chico ? 19 : 23; // piso de tablas y baranda
-    for (let y = p - 7; y < p; y++) caja(g, (p - y) % 3 ? "#93372b" : "#6d241c", 0, y, W, 1);
-    for (let i = 0; i < W / 6; i++) caja(g, "#a9493a", azar(i) * W, p - 1 - Math.floor(azar(i + 40) * 6), 3 + azar(i + 9) * 7, 1);
+    for (let y = p - 7; y < H; y++) caja(g, (H - y) % 3 ? "#93372b" : "#6d241c", 0, y, W, 1);
+    for (let i = 0; i < W / 6; i++) caja(g, "#a9493a", azar(i) * W, H - 1 - Math.floor(azar(i + 40) * (H - p + 6)), 3 + azar(i + 9) * 7, 1);
     for (let x = 4; x < W; x += 12) {
       caja(g, "#c24a37", x, p - alto, 1, alto - 3);
       caja(g, "#a83a2b", x + 1, p - alto, 1, alto - 3);
@@ -959,11 +961,87 @@ const Escena = (() => {
     tenida.globalCompositeOperation = "source-over";
     luces.forEach(([x, y, w, h], i) => { if (azar(i + 33) < prendidas) caja(tenida, i % 5 ? "#ffd27a" : "#fff0c4", x, y, w, h); });
 
+    if (estado.modo === "nieve" || nevado) nevar(luz);
+
     const tono = mezcla(hor, luz, 0.3), sombra = mezcla(tono, medio, 0.4);
     nubes = [];
     const poner = (n, w, base, opacidad, paso) => nubes.push([azar(n + 700) * (W + 160), Math.round(base), nube(Math.round(w), n * 13.7, tono, sombra), opacidad, paso]);
     for (let i = 0; i < 2 + nubosidad() * W / 70; i++) poner(i + 400, 60 + azar(i + 810) * 90, 24 + azar(i + 840) * Math.max(10, hz - 100), 0.12, 0.6); // altas y tenues, detrás del texto
     for (let i = 0; i < 1 + nubosidad() * W / 38; i++) poner(i, 24 + azar(i + 780) * 44, hz - 13 - azar(i + 740) * 18, 0.8, 1);
+  }
+
+  // ── Clima elegido: nieve que se acumula, lluvia, viento y aurora austral ──
+  let nevada = null, nevado = 0, anterior = 0; // nevado: de 0 a 1, cuánta nieve hay en el suelo
+  function nevar(luz) { // cubre el pasto y el borde de arriba de techos, barandas y postes
+    const g = nevada = lienzoNuevo(), de = ciudad.getImageData(0, 0, W, H).data, a = g.createImageData(W, H), p = a.data;
+    const lx = xLugar(LUGARES.letras), ly = yLugar(LUGARES.letras);
+    for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, r = de[i], v = de[i + 1], b = de[i + 2];
+      if (!de[i + 3] || (Math.abs(x - lx) < 32 && y <= ly && y > ly - 12)) continue; // las letras quedan despejadas
+      const pasto = v > r * 0.86 && b < v * 0.82, j = i - W * 4, arriba = !de[j + 3] || (de[j + 1] > de[j] * 0.86 && de[j + 2] < de[j + 1] * 0.82);
+      if (pasto ? manchas(x / 15 + 30, y / 8 + 12) < 0.3 + azar(x * 3 + y * 11) * 0.06 : !arriba) continue;
+      const blanco = pasto ? 186 + (r + v + b) / 3 * 0.36 : 246;
+      [0.94, 0.97, 1.03].forEach((q, k) => { p[i + k] = Math.min(255, blanco * q) * luz[k] / 255; });
+      p[i + 3] = pasto ? 225 : 255;
+    }
+    g.putImageData(a, 0, 0);
+  }
+
+  const CORTINAS = [["#b8ffd0", "#5cf0a0", "#2fb98a", "#3f7fb0", "#7a4fb0"], ["#8dffd8", "#3fdca8", "#2a9d94", "#4a62b0", "#a04fa8"]].map((tonos) => { // cada columna de luz, de abajo hacia arriba
+    const g = lienzoNuevo(1, 40);
+    for (let y = 0; y < 40; y++) {
+      const q = 1 - y / 39;
+      g.globalAlpha = q < 0.08 ? q * 10 : Math.round((1 - q) ** 1.3 * 10) / 10;
+      caja(g, tonos[Math.min(4, Math.floor(q * 5))], 0, y, 1, 1);
+    }
+    return g.canvas;
+  });
+  function aurora(t, altura) {
+    const fuerza = tope((-altura - 4) / 6), hz = horizonte();
+    for (let k = 0; k < 3 && fuerza; k++) for (let x = 0; x < W; x += 2) {
+      const brillo = tope((ruido(x / 30 - t * 0.22 + k * 50, t * 0.12 + k * 9) - 0.22) * 1.7) * (0.6 + ruido(x / 3.4 + t * 0.9, k * 7) * 0.4);
+      const base = hz - 8 - k * hz * 0.1 + Math.sin(x / 47 + t * 0.2 + k * 2) * 9 + Math.sin(x / 17 - t * 0.31 + k) * 3, alto = hz * (0.26 + ruido(x / 11 + t * 0.4, k * 13) * 0.24);
+      c.globalAlpha = Math.round(brillo * fuerza * (0.8 - k * 0.16) * 12) / 12;
+      if (c.globalAlpha) c.drawImage(CORTINAS[k % 2], x, Math.round(base - alto), 2, Math.round(alto));
+    }
+    c.globalAlpha = 1;
+  }
+  function precipitar(t, tinte) { // lo que cae o vuela delante de todo
+    const { modo } = estado, gira = (v, n) => ((v % n) + n) % n;
+    if (modo === "lluvia") {
+      c.globalAlpha = 0.42;
+      const gota = tinte("#d3e6f2");
+      for (let i = 0; i < W * H / 420; i++) {
+        const y = gira(azar(i) * H + t * (230 + azar(i + 9) * 120), H + 10) - 10, x = gira(azar(i + 0.5) * W - y * 0.35, W);
+        caja(c, gota, x, y, 1, 3);
+        caja(c, gota, x - 1, y + 3, 1, 3);
+      }
+      const k = Math.floor(t * 10); // salpicaduras
+      for (let i = 0; i < W / 9; i++) {
+        const x = azar(i * 3.7 + k) * W, y = horizonte() + filaBorde() + azar(i * 5.1 + k) * (H - horizonte() - filaBorde());
+        caja(c, gota, x - 1, y, 1, 1); caja(c, gota, x + 1, y, 1, 1); caja(c, gota, x, y - 1, 1, 1);
+      }
+    } else if (modo === "nieve") {
+      c.globalAlpha = 0.9;
+      const copo = tinte("#ffffff");
+      for (let i = 0; i < W * H / 520; i++) {
+        const cerca = azar(i + 3) > 0.75 ? 2 : 1;
+        caja(c, copo, gira(azar(i + 0.5) * W + Math.sin(t * 0.9 + i) * 5 + t * 5 * cerca, W), gira(azar(i) * H + t * (13 + azar(i + 9) * 12) * cerca, H), cerca, cerca);
+      }
+    } else if (modo === "viento") {
+      c.globalAlpha = 0.28;
+      const racha = tinte("#ffffff");
+      for (let i = 0; i < 12 + W / 30; i++) {
+        const x = gira(azar(i) * W + t * (190 + azar(i + 4) * 150), W + 70) - 60, y = horizonte() - 40 + azar(i + 20) * (bajo + 30), largo = 12 + azar(i + 40) * 26;
+        for (let n = 0; n < largo; n += 4) caja(c, racha, x + n, y + Math.sin((x + n) / 24 + i) * 2, 4, 1);
+      }
+      c.globalAlpha = 1;
+      for (let i = 0; i < 10 + W / 24; i++) { // hojas y pasto seco
+        const x = gira(azar(i + 60) * W + t * (110 + azar(i + 64) * 90), W + 10) - 5, y = horizonte() + azar(i + 80) * bajo * 0.9 + Math.sin(t * 5 + i * 2) * 5;
+        caja(c, tinte(elegir(["#d9b85a", "#8fae4e", "#b5793c", "#e6d089"], i + 0.3)), x, y, Math.sin(t * 11 + i) > 0 ? 2 : 1, Math.sin(t * 11 + i) > 0 ? 1 : 2);
+      }
+    }
+    c.globalAlpha = 1;
   }
 
   // ── Lo que se mueve ──
@@ -972,7 +1050,9 @@ const Escena = (() => {
     const s = sol(), cols = colores(s), luz = cols[3], noche = s.altura < 0;
     const t = ms / 1000, f = Math.min(viento() / 60, 1), hz = horizonte(), b0 = hz + filaBorde(), aguas = loma() - b0;
     const tinte = (h) => rgb(hex(h).map((v, i) => v * luz[i] / 255));
-    const nueva = `${W},${H},${minuto()},${nubosidad()}`;
+    const nueva = `${W},${H},${minuto()},${nubosidad()},${estado.modo}`, cae = estado.modo === "nieve" ? 1 : 0;
+    nevado = quieto.matches ? cae : tope(nevado + (cae ? 1 : -1) * Math.min(0.2, (ms - anterior) / 1000) / 5);
+    anterior = ms;
     if (nueva !== clave) {
       previo = fundir && !quieto.matches && s.altura < -4 && fondo?.canvas.width === W && fondo.canvas.height === H ? fondo.canvas : null;
       inicioFundido = ms; fundir = false;
@@ -985,6 +1065,7 @@ const Escena = (() => {
       c.globalAlpha = 1;
     }
 
+    if (estado.modo === "aurora") aurora(t, s.altura);
     for (const [x, base, dibujo, opacidad, paso] of nubes) {
       c.globalAlpha = opacidad;
       c.drawImage(dibujo, Math.round((x + t * (0.3 + f * 2) * paso) % (W + 160) - 155), base - dibujo.height);
@@ -1024,6 +1105,11 @@ const Escena = (() => {
       d(tinte("#c8402f"), 8, -7, 1, 1);
     }
     c.drawImage(tenida.canvas, 0, 0);
+    if (nevado && nevada?.canvas.width === W && nevada.canvas.height === H) {
+      c.globalAlpha = Math.ceil(nevado * 12) / 12;
+      c.drawImage(nevada.canvas, 0, 0);
+      c.globalAlpha = 1;
+    }
     if (paseo.length) for (let i = 0; i < (noche ? 4 : 12); i++) { // gente paseando por la costanera
       const vuelta = (azar(i + 21) * 2 * paseo.length + t * (0.9 + azar(i) * 0.8)) % (2 * paseo.length - 2);
       const [x, y] = paseo[Math.floor(vuelta < paseo.length ? vuelta : 2 * paseo.length - 2 - vuelta)], d = en(c, x, y + (i % 2));
@@ -1041,7 +1127,7 @@ const Escena = (() => {
     c.globalAlpha = 1;
 
     // Coirones: se inclinan con el viento, detrás de la baranda
-    const pastos = [["#7fa850", "#648f42", "#a3c26a"], ["#5f8c48", "#4c763b", "#86ad5c"], ["#b9b765", "#93a050", "#d8cd86"]].map((p) => p.map(tinte)), arriba = loma() + 9, base = piso() - (angosta() ? 22 : 27);
+    const pastos = [["#7fa850", "#648f42", "#a3c26a"], ["#5f8c48", "#4c763b", "#86ad5c"], ["#b9b765", "#93a050", "#d8cd86"]].map((p) => p.map((h) => rgb(mezcla(hex(h), [236, 242, 250], nevado * 0.6).map((v, i) => v * luz[i] / 255)))), arriba = loma() + 9, base = piso() - (angosta() ? 22 : 27);
     for (let i = 0; i < W / 12; i++) {
       const x = i * 12 + azar(i + 60) * 10, y = base - azar(i + 90) * Math.max(0, base - arriba), alto = 7 + azar(i + 120) * 5;
       if (Math.abs(x - xEscultura()) < 18 || x / W > (angosta() ? 0.82 : 0.88) && x / W < 0.95) continue;
@@ -1051,15 +1137,25 @@ const Escena = (() => {
         caja(c, pasto[(b + 4 + i) % 3], x + b * (0.25 + q * 0.75) + viene * q * q, y - k, 1, 1);
       }
     }
+
+    // El perro camina sobre las tablas, sin meterse detrás de los botones ni de los créditos
+    const suelo = piso() - 2, chico = angosta();
+    Perro.avanzar({ min: chico ? 16 : 60, max: W - (chico ? 16 : 72), noche: s.altura < -2, quieto: quieto.matches });
+    c.globalAlpha = 0.35;
+    caja(c, "#1a0c0a", Perro.x - 10, suelo - 1, 21, 2);
+    c.globalAlpha = 1;
+    Perro.dibujar((color, x, y, w, h, brilla) => caja(c, brilla ? color : tinte(color), x, y, w, h), suelo, quieto.matches);
+    perro.style.transform = `translate(${Math.round(Perro.x * PX + izq - perro.parentNode.offsetLeft)}px, ${Math.round(suelo * PX - perro.parentNode.offsetTop)}px)`;
+    precipitar(t, tinte);
   }
 
   // 12 cuadros por segundo: se ve más pixel art y gasta menos batería
   let ultimo = 0;
   function ciclo(ms) {
     if (ms - ultimo > 80 || agarre !== null || quieto.matches || !visible) { dibujar(quieto.matches ? 0 : ms); ultimo = ms; }
-    cuadro = visible && !quieto.matches ? requestAnimationFrame(ciclo) : 0;
+    cuadro = visible && !pausada && !quieto.matches ? requestAnimationFrame(ciclo) : 0;
   }
-  const refrescar = () => { if (!cuadro) cuadro = requestAnimationFrame(ciclo); };
+  const refrescar = () => { if (!cuadro && !pausada) cuadro = requestAnimationFrame(ciclo); };
 
   function medir() {
     const p = document.querySelector(".portada");
@@ -1111,6 +1207,7 @@ const Escena = (() => {
   let agarre = null; // distancia entre el puntero y el centro del sol mientras se arrastra
 
   function mover(m) {
+    anochecio = false;
     estado.minuto = m === null ? null : Math.max(0, Math.min(ULTIMO, m));
     actualizar();
   }
@@ -1145,6 +1242,48 @@ const Escena = (() => {
     mover(minuto() + TECLAS[e.key]);
   });
 
+  // El perro también está en el lienzo; este botón lo acompaña y recibe las caricias
+  const perro = crear("button", { type: "button", className: "perro" }), ladrido = crear("span", {});
+  perro.append(ladrido);
+  let callar = 0;
+  perro.addEventListener("click", () => {
+    Perro.acariciar();
+    perro.classList.add("ladra");
+    clearTimeout(callar);
+    callar = setTimeout(() => { perro.classList.remove("ladra"); refrescar(); }, 1650);
+    refrescar();
+  });
+  const llamar = (e) => !pausada && Perro.seguir((e.pageX - izq) / PX);
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") llamar(e); });
+  addEventListener("pointerdown", llamar);
+
+  // Botones del clima: en el teléfono se despliegan desde uno solo
+  const climas = crear("div", { className: "climas" }), lista = crear("div", { className: "opciones" }), desplegar = crear("button", { type: "button", className: "desplegar" });
+  const rotulo = crear("p", {}), opciones = [null, ...Object.keys(CLIMAS)].map((modo) => {
+    const b = crear("button", { type: "button" });
+    b.addEventListener("click", () => { elegirClima(modo); abrir(false); });
+    lista.append(b);
+    return [modo, b];
+  });
+  climas.append(rotulo, desplegar, lista);
+  climas.setAttribute("role", "group");
+  function abrir(si) {
+    climas.classList.toggle("abierto", si);
+    desplegar.setAttribute("aria-expanded", si);
+  }
+  abrir(false);
+  desplegar.addEventListener("click", () => abrir(!climas.classList.contains("abierto")));
+  addEventListener("pointerdown", (e) => { if (!climas.contains(e.target)) abrir(false); });
+  climas.addEventListener("keydown", (e) => { if (e.key === "Escape" && climas.classList.contains("abierto")) { abrir(false); desplegar.focus(); } });
+
+  let anochecio = false; // la aurora solo se ve de noche: si es de día, se adelanta la hora y después se devuelve
+  function elegirClima(modo) {
+    if (modo === "aurora" && sol().altura > -10) { estado.minuto = 100; anochecio = true; }
+    else if (modo !== "aurora" && anochecio) { estado.minuto = null; anochecio = false; }
+    estado.modo = modo;
+    actualizar();
+  }
+
   function actualizar() {
     if (!textos) return;
     const k = estado.clima, m = minuto();
@@ -1154,6 +1293,12 @@ const Escena = (() => {
     ahora.hidden = estado.minuto === null;
     fuente.textContent = textos.fuente;
     fuente.hidden = !k;
+    perro.setAttribute("aria-label", textos.perro);
+    ladrido.textContent = textos.guau;
+    rotulo.textContent = textos.clima;
+    climas.setAttribute("aria-label", textos.clima);
+    desplegar.textContent = estado.modo ? textos.climas[estado.modo] : textos.clima;
+    for (const [modo, b] of opciones) { b.textContent = textos.climas[modo ?? "real"]; b.setAttribute("aria-pressed", modo === estado.modo); }
     astro.setAttribute("aria-label", textos.hora);
     astro.setAttribute("aria-valuenow", m);
     astro.setAttribute("aria-valuetext", reloj(m));
@@ -1181,7 +1326,8 @@ const Escena = (() => {
   }
 
   return {
-    estado, tiempo, control, astro, marcas, iniciar, actualizar,
+    estado, tiempo, control, astro, marcas, perro, climas, arte: { prado, caja, azar },
+    pausar(si) { pausada = si; refrescar(); }, iniciar, actualizar,
     repintar() { clave = ""; fundir = true; medir(); refrescar(); }, // al cambiar de sección: las estrellas esquivan el texto nuevo
     traducir(t) { textos = t; actualizar(); medir(); },
   };

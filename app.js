@@ -1,18 +1,30 @@
 const UI = {
   es: { inicio: "Inicio", experiencia: "Experiencia", proyectos: "Proyectos", habilidades: "Habilidades", formacion: "Formación",
         pdf: "Guardar en PDF", email: "Escríbeme", saltar: "Saltar al contenido", cambiar: "English", otro: "en", codigo: "Ver código", demo: "Ver demo",
-        escena: { hora: "Hora del día", ahora: "Volver a ahora",
+        escena: { hora: "Hora del día", ahora: "Volver a ahora", perro: "Acariciar al perro", guau: "¡Guau!",
+                  clima: "Clima", climas: { real: "Real", lluvia: "Lluvia", nieve: "Nieve", viento: "Viento", aurora: "Aurora" },
                   lugares: { muelle: "Muelle", plaza: "Plaza Selk'nam", armas: "Plaza de Armas", letras: "Letras de Porvenir", cisne: "Monumento al cisne de cuello negro",
                              nueva: "Iglesia de la Plaza de Armas", sales: "Iglesia San Francisco de Sales",
                              croata: "Parque Croata y Monumento a los Inmigrantes", planta: "Planta Nova Austral", escultura: "Escultura selk'nam del Mirador Hain" }, fuente: "Datos: Open-Meteo",
-                  tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) } },
+                  tiempo: (h, t, v) => `Ahora son las ${h}` + (t === null ? "" : `, hay ${t} °C y viento de ${v} km/h`) },
+        juego: { abrir: "Juntar ovejas", cerrar: "Cerrar", empezar: "Empezar", otra: "Jugar de nuevo", campo: "Campo con ovejas y un corral",
+                 ayuda: (s, tactil) => `Lleva todas las ovejas al corral en ${s} segundos. ${tactil ? "Arrastra el dedo para guiar al perro: las ovejas escapan de él." : "El perro sigue al cursor o a las flechas, y las ovejas escapan de él. Con un clic o la barra espaciadora, ladra."}`,
+                 cuenta: (n, total) => `Ovejas: ${n} de ${total}`, tiempo: (s) => `Tiempo: ${s}`,
+                 final: (n, total) => n === total ? "¡Todas al corral!" : n ? `Se acabó el tiempo: ${n} de ${total}` : "Se escaparon todas",
+                 puntos: (p) => `Puntaje: ${p}`, mejor: (p) => `Tu mejor puntaje: ${p}`, nuevo: "¡Nuevo récord!" } },
   en: { inicio: "Home", experiencia: "Experience", proyectos: "Projects", habilidades: "Skills", formacion: "Education",
         pdf: "Save as PDF", email: "Email me", saltar: "Skip to content", cambiar: "Español", otro: "es", codigo: "View code", demo: "View demo",
-        escena: { hora: "Time of day", ahora: "Back to now",
+        escena: { hora: "Time of day", ahora: "Back to now", perro: "Pet the dog", guau: "Woof!",
+                  clima: "Weather", climas: { real: "Live", lluvia: "Rain", nieve: "Snow", viento: "Wind", aurora: "Aurora" },
                   lugares: { muelle: "Pier", plaza: "Selk'nam Square", armas: "Main square", letras: "Porvenir letters", cisne: "Black-necked swan monument",
                              nueva: "Church on the main square", sales: "San Francisco de Sales Church",
                              croata: "Croatian Park and Immigrants' Monument", planta: "Nova Austral plant", escultura: "Selk'nam sculpture at Mirador Hain" }, fuente: "Data: Open-Meteo",
-                  tiempo: (h, t, v) => `It's ${h} here` + (t === null ? "" : `, ${t} °C with ${v} km/h wind`) } },
+                  tiempo: (h, t, v) => `It's ${h} here` + (t === null ? "" : `, ${t} °C with ${v} km/h wind`) },
+        juego: { abrir: "Herd the sheep", cerrar: "Close", empezar: "Start", otra: "Play again", campo: "Field with sheep and a pen",
+                 ayuda: (s, tactil) => `Get every sheep into the pen in ${s} seconds. ${tactil ? "Drag your finger to guide the dog: the sheep run away from it." : "The dog follows your cursor or the arrow keys, and the sheep run away from it. Click or press space to bark."}`,
+                 cuenta: (n, total) => `Sheep: ${n} of ${total}`, tiempo: (s) => `Time: ${s}`,
+                 final: (n, total) => n === total ? "All in the pen!" : n ? `Time's up: ${n} of ${total}` : "They all got away",
+                 puntos: (p) => `Score: ${p}`, mejor: (p) => `Your best score: ${p}`, nuevo: "New record!" } },
 };
 
 // Idioma: ?lang=en en la URL, después el del navegador
@@ -110,8 +122,9 @@ function pintar() {
   document.title = `${CV.nombre} | ${t(CV.profesion)}`;
   document.getElementById("saltar").textContent = ui.saltar;
 
-  const boton = document.getElementById("idioma");
-  boton.textContent = matchMedia("(max-width: 899.98px)").matches ? ui.otro.toUpperCase() : ui.cambiar; // en el teléfono, EN o ES
+  const boton = document.getElementById("idioma"), chico = matchMedia("(max-width: 899.98px)").matches;
+  Escena.control.querySelector(".juguetes")?.remove();
+  boton.textContent = chico ? ui.otro.toUpperCase() : ui.cambiar; // en el teléfono, EN o ES
   boton.ariaLabel = ui.cambiar;
   boton.lang = ui.otro;
 
@@ -139,8 +152,14 @@ function pintar() {
           panel(id, el("h2", {}, ui[id]), el(tag, { className }, ...CV[id].map(pieza))))),
       Escena.marcas,
       Escena.astro,
+      Escena.perro,
       Escena.control));
+  // Clima y juego: en la barra lateral; en el teléfono, sobre el cielo
+  const juguetes = el("div", { className: "juguetes" }, Escena.climas, Ovejas.boton);
+  document.querySelector(".barra .juguetes")?.remove();
+  if (chico) Escena.control.append(juguetes); else boton.before(juguetes);
   mostrar();
+  Ovejas.traducir(ui.juego);
   Escena.traducir(ui.escena);
 }
 
