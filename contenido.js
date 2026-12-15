@@ -14,7 +14,7 @@ const CV = {
 
   // Esta página es pública: pon solo lo que quieras que vea cualquiera.
   email: "aftegangsta@gmail.com",
-  linkedin: "",   // "https://www.linkedin.com/in/..."
+  linkedin: "https://www.linkedin.com/in/patricio-c%C3%A1ceres-869804456/",
   github: "https://github.com/Patricio0811",
 
   // Cada trabajo, de más reciente a más antiguo:
