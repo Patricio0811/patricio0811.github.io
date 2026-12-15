@@ -13,7 +13,7 @@ const CV = {
   ubicacion: "Porvenir, Chile",
 
   // Esta página es pública: pon solo lo que quieras que vea cualquiera.
-  email: "aftegangsta@gmail.com",
+  email: "patriciocaceres25@gmail.com",
   linkedin: "https://www.linkedin.com/in/patricio-c%C3%A1ceres-869804456/",
   github: "https://github.com/Patricio0811",
 
